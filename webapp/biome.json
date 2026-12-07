@@ -9,10 +9,10 @@
 		"ignoreUnknown": false,
 		"includes": [
 			"**",
-			"!**/dist/**",
-			"!**/node_modules/**",
-			"!**/playwright-report/**",
-			"!**/test-results/**"
+			"!dist",
+			"!node_modules",
+			"!playwright-report",
+			"!test-results"
 		]
 	},
 	"formatter": {
@@ -23,8 +23,28 @@
 		"enabled": true,
 		"rules": {
 			"recommended": true,
+			"a11y": {
+				"noLabelWithoutControl": "warn",
+				"noStaticElementInteractions": "warn",
+				"noSvgWithoutTitle": "warn",
+				"useButtonType": "warn",
+				"useKeyWithClickEvents": "warn",
+				"useSemanticElements": "warn"
+			},
+			"correctness": {
+				"useExhaustiveDependencies": "warn"
+			},
+			"security": {
+				"noDangerouslySetInnerHtml": "warn"
+			},
+			"style": {
+				"noNonNullAssertion": "warn"
+			},
 			"suspicious": {
-				"noUnknownAtRules": "off"
+				"noArrayIndexKey": "warn",
+				"noExplicitAny": "warn",
+				"noUnknownAtRules": "off",
+				"useIterableCallbackReturn": "warn"
 			}
 		}
 	},

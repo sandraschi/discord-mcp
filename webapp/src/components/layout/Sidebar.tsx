@@ -116,7 +116,10 @@ export default function Sidebar({
 
   return (
     <aside
-      style={{ width: isCollapsed ? 80 : 260, backgroundColor: "var(--bg-surface)" }}
+      style={{
+        width: isCollapsed ? 80 : 260,
+        backgroundColor: "var(--bg-surface)",
+      }}
       className="relative flex flex-col border-r border-white/5 z-50 overflow-hidden transition-[width] duration-200"
     >
       <div className="h-20 flex items-center px-6 mb-2 shrink-0">
@@ -171,7 +174,9 @@ export default function Sidebar({
                   >
                     <item.icon className="w-4 h-4 flex-shrink-0" />
                     {!isCollapsed && (
-                      <span className="text-sm font-medium truncate">{item.label}</span>
+                      <span className="text-sm font-medium truncate">
+                        {item.label}
+                      </span>
                     )}
                   </NavLink>
                 ))}
@@ -186,7 +191,11 @@ export default function Sidebar({
         title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
         aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
       >
-        {isCollapsed ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
+        {isCollapsed ? (
+          <ChevronRight className="w-5 h-5" />
+        ) : (
+          <ChevronLeft className="w-5 h-5" />
+        )}
       </button>
     </aside>
   );

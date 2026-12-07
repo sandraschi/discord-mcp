@@ -3,7 +3,12 @@ import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { api, type Health } from "@/lib/api";
-import { applyTheme, getStoredTheme, nextTheme, type ThemeId } from "@/lib/theme";
+import {
+  applyTheme,
+  getStoredTheme,
+  nextTheme,
+  type ThemeId,
+} from "@/lib/theme";
 import { useServerStore } from "@/store/serverStore";
 import CommandPalette from "./CommandPalette";
 import LoggerPanel, { type LogEntry } from "./LoggerPanel";
@@ -25,7 +30,10 @@ const PAGE_COPY: Record<string, { title: string; subtitle?: string }> = {
     subtitle: "Channels in the selected server.",
   },
   "/invites": { title: "Invites", subtitle: "Server invite codes and URLs." },
-  "/members": { title: "Members", subtitle: "Requires the GUILD_MEMBERS intent." },
+  "/members": {
+    title: "Members",
+    subtitle: "Requires the GUILD_MEMBERS intent.",
+  },
   "/messages": { title: "Messages", subtitle: "Recent messages in a channel." },
   "/send": {
     title: "Send message",
@@ -36,14 +44,33 @@ const PAGE_COPY: Record<string, { title: string; subtitle?: string }> = {
   "/rag": { title: "RAG", subtitle: "LanceDB ingest and semantic search." },
   "/devcraft": {
     title: "DevCraft & Fleet",
-    subtitle: "Morning digest, repo-channel routing, notify bus, approvals, and Memops distiller.",
+    subtitle:
+      "Morning digest, repo-channel routing, notify bus, approvals, and Memops distiller.",
   },
-  "/bridge": { title: "Slack Bridge", subtitle: "Forward Discord channels to Slack webhooks." },
-  "/rules": { title: "Rules Engine", subtitle: "Automated inbound message rules." },
-  "/comms": { title: "Comms Watcher", subtitle: "Gateway and poll inbound message stream." },
-  "/recents": { title: "Recents", subtitle: "Latest messages across active channels." },
-  "/tree": { title: "Server Tree", subtitle: "Collapsible category, channel, and thread hierarchy." },
-  "/stats": { title: "Statistics", subtitle: "Persisted SQLite telemetry and server presence." },
+  "/bridge": {
+    title: "Slack Bridge",
+    subtitle: "Forward Discord channels to Slack webhooks.",
+  },
+  "/rules": {
+    title: "Rules Engine",
+    subtitle: "Automated inbound message rules.",
+  },
+  "/comms": {
+    title: "Comms Watcher",
+    subtitle: "Gateway and poll inbound message stream.",
+  },
+  "/recents": {
+    title: "Recents",
+    subtitle: "Latest messages across active channels.",
+  },
+  "/tree": {
+    title: "Server Tree",
+    subtitle: "Collapsible category, channel, and thread hierarchy.",
+  },
+  "/stats": {
+    title: "Statistics",
+    subtitle: "Persisted SQLite telemetry and server presence.",
+  },
   "/tools": { title: "Tools", subtitle: "MCP tool surface (stdio + HTTP)." },
   "/skills": { title: "Skills", subtitle: "Bundled SKILL.md resources." },
   "/apps": { title: "Apps", subtitle: "Fleet and related services." },

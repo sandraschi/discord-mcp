@@ -1,4 +1,11 @@
-import { CornerDownLeft, Palette, RefreshCw, Rocket, Search, X } from "lucide-react";
+import {
+  CornerDownLeft,
+  Palette,
+  RefreshCw,
+  Rocket,
+  Search,
+  X,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "@/lib/api";
@@ -14,7 +21,11 @@ interface PaletteItem {
 
 const ROUTES: Array<{ path: string; label: string; category: string }> = [
   { path: "/dashboard", label: "Dashboard", category: "Overview" },
-  { path: "/devcraft", label: "DevCraft & Fleet", category: "Automation & Fleet" },
+  {
+    path: "/devcraft",
+    label: "DevCraft & Fleet",
+    category: "Automation & Fleet",
+  },
   { path: "/chat", label: "Agentic Chat", category: "Overview" },
   { path: "/stats", label: "Statistics & Telemetry", category: "Overview" },
   { path: "/guilds", label: "Servers", category: "Servers & Chat" },
@@ -23,7 +34,11 @@ const ROUTES: Array<{ path: string; label: string; category: string }> = [
   { path: "/messages", label: "Messages", category: "Servers & Chat" },
   { path: "/recents", label: "Recents", category: "Servers & Chat" },
   { path: "/send", label: "Send Message / DM", category: "Servers & Chat" },
-  { path: "/embed-builder", label: "Embed Builder", category: "Servers & Chat" },
+  {
+    path: "/embed-builder",
+    label: "Embed Builder",
+    category: "Servers & Chat",
+  },
   { path: "/favorites", label: "Favorites", category: "Servers & Chat" },
   { path: "/members", label: "Members", category: "Moderation" },
   { path: "/roles", label: "Roles & Permissions", category: "Moderation" },
@@ -33,7 +48,11 @@ const ROUTES: Array<{ path: string; label: string; category: string }> = [
   { path: "/webhooks", label: "Webhooks", category: "Moderation" },
   { path: "/comms", label: "Comms Watcher", category: "Automation & Fleet" },
   { path: "/rules", label: "Rules Engine", category: "Automation & Fleet" },
-  { path: "/scheduled", label: "Scheduled Messages", category: "Automation & Fleet" },
+  {
+    path: "/scheduled",
+    label: "Scheduled Messages",
+    category: "Automation & Fleet",
+  },
   { path: "/bridge", label: "Slack Bridge", category: "Automation & Fleet" },
   { path: "/rag", label: "RAG (LanceDB)", category: "Automation & Fleet" },
   { path: "/trawl", label: "Trawl", category: "Automation & Fleet" },
@@ -109,7 +128,10 @@ export default function CommandPalette({
     const q = query.trim().toLowerCase();
     if (!q) return all.slice(0, 14);
     return all
-      .filter((item) => item.label.toLowerCase().includes(q) || item.keywords.includes(q))
+      .filter(
+        (item) =>
+          item.label.toLowerCase().includes(q) || item.keywords.includes(q),
+      )
       .slice(0, 14);
   }, [query, navigate, onCycleTheme, loadGuilds]);
 
@@ -169,7 +191,9 @@ export default function CommandPalette({
         </div>
         <ul className="max-h-80 overflow-y-auto py-1.5 divide-y divide-white/[0.04]">
           {items.length === 0 && (
-            <li className="px-4 py-6 text-center text-xs text-slate-500">No matching commands or pages.</li>
+            <li className="px-4 py-6 text-center text-xs text-slate-500">
+              No matching commands or pages.
+            </li>
           )}
           {items.map((item, idx) => (
             <li key={item.id}>
@@ -178,7 +202,9 @@ export default function CommandPalette({
                 onClick={() => execute(item)}
                 onMouseEnter={() => setSelected(idx)}
                 className={`w-full flex items-center justify-between px-4 py-2.5 text-left text-sm transition-colors ${
-                  idx === selected ? "bg-indigo-500/20 text-white" : "text-slate-300 hover:bg-white/5"
+                  idx === selected
+                    ? "bg-indigo-500/20 text-white"
+                    : "text-slate-300 hover:bg-white/5"
                 }`}
               >
                 <span className="flex items-center gap-2.5">
@@ -193,7 +219,9 @@ export default function CommandPalette({
                 </span>
                 <span className="flex items-center gap-2 text-[11px] text-slate-500">
                   <span>{item.category}</span>
-                  {idx === selected && <CornerDownLeft className="w-3 h-3 text-indigo-400" />}
+                  {idx === selected && (
+                    <CornerDownLeft className="w-3 h-3 text-indigo-400" />
+                  )}
                 </span>
               </button>
             </li>
