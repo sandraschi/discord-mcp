@@ -1,13 +1,19 @@
 {
   "schema_version": "1.0",
   "name": "discord-mcp",
-  "description": "FastMCP 3.2 Discord bridge: 43 portmanteau operations, LanceDB RAG, sampling-based agentic workflows, bundled skills.",
+  "description": "FastMCP 3.4+ Discord bridge: 43 portmanteau operations, LanceDB RAG, sampling-based agentic workflows, Prefab UI cards, bundled skills.",
   "version": "0.3.0",
   "categories": ["messaging", "moderation", "search", "agentic"],
   "tools": [
-    "discord",
+    "discord_tool",
     "discord_agentic_workflow",
-    "discord_help"
+    "discord_help",
+    "show_guilds_card",
+    "show_guild_channels_card",
+    "show_messages_card",
+    "start_message_watcher_tool",
+    "stop_message_watcher_tool",
+    "message_watcher_status_tool"
   ],
   "transport": {
     "type": "streamable-http",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Discord MCP Server - FastMCP 3.2, sampling, skills, agentic workflow (SEP-1577)."""
+"""Discord MCP Server - FastMCP 3.4+, sampling, skills, agentic workflow (SEP-1577)."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import asyncio
 import logging
 import os
 import sys
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
@@ -446,27 +447,26 @@ def discord_capabilities_resource() -> str:
 
 _discord_mcp_http = mcp.http_app(transport="streamable-http", path="/")
 
-# FastMCP 3.4.4 requires the http_app lifespan in the parent FastAPI
-# for StreamableHTTPSessionManager to initialize.
-# Move discord-specific startup/shutdown to event handlers.
-app = FastAPI(title="Discord MCP", lifespan=_discord_mcp_http.lifespan)
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    """Compose FastMCP's HTTP session manager lifespan with Discord startup/shutdown."""
+    async with _discord_mcp_http.lifespan(app):
+        _state.token_set = bool(_resolve_discord_token())
+        await maybe_autostart_from_env()
+        start_scheduler()
+        logger.info("Discord MCP REST + MCP mount starting")
+        try:
+            yield
+        finally:
+            global _SHUTTING_DOWN
+            _SHUTTING_DOWN = True
+            stop_message_watcher()
+            stop_scheduler()
+            logger.info("Discord MCP shutting down")
 
 
-@app.on_event("startup")
-async def _discord_startup():
-    _state.token_set = bool(_resolve_discord_token())
-    await maybe_autostart_from_env()
-    start_scheduler()
-    logger.info("Discord MCP REST + MCP mount starting")
-
-
-@app.on_event("shutdown")
-async def _discord_shutdown():
-    global _SHUTTING_DOWN
-    _SHUTTING_DOWN = True
-    stop_message_watcher()
-    stop_scheduler()
-    logger.info("Discord MCP shutting down")
+app = FastAPI(title="Discord MCP", lifespan=_lifespan)
 
 
 app.add_middleware(
@@ -779,17 +779,43 @@ async def _prompt_descriptions() -> dict[str, str]:
         return {}
 
 
+@app.get("/api/v1/diagnostics")
+async def api_diagnostics():
+    """Structured runtime diagnostics for native/CUA smoke checks."""
+    from . import __version__
+
+    uptime = int((datetime.now(UTC) - _STARTED).total_seconds())
+    return {
+        "success": True,
+        "server": "discord-mcp",
+        "version": __version__,
+        "git_sha": GIT_SHA,
+        "uptime_seconds": uptime,
+        "shutting_down": _SHUTTING_DOWN,
+        "token_set": bool(_resolve_discord_token()),
+        "sampling": sampling_handler.status(),
+        "comms_watcher": message_watcher_status(),
+        "rate_limit": get_rate_limit_config(),
+    }
+
+
 @app.get("/api/v1/meta")
 async def meta():
+    from . import __version__
+
     return {
         "service": "discord-mcp",
-        "fastmcp": "3.2",
+        "version": __version__,
+        "fastmcp": "3.4",
         "mcp_transport": "streamable-http",
         "mcp_path": "/mcp",
         "tools": [
-            "discord",
+            "discord_tool",
             "discord_help",
             "discord_agentic_workflow",
+            "show_guilds_card",
+            "show_guild_channels_card",
+            "show_messages_card",
             "start_message_watcher_tool",
             "stop_message_watcher_tool",
             "message_watcher_status_tool",

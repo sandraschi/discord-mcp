@@ -51,5 +51,7 @@ def test_channel(live_client, guild_id):
     yield channel_id
     try:
         live_client.delete(f"/api/v1/channels/{channel_id}")
-    except Exception:
-        pass
+    except Exception as exc:
+        import logging
+
+        logging.getLogger(__name__).warning("Failed to clean up test channel %s: %s", channel_id, exc)

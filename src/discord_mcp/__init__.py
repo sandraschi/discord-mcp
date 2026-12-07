@@ -1,3 +1,3 @@
-"""Discord MCP - FastMCP 3.2, sampling, agentic workflow."""
+"""Discord MCP - FastMCP 3.4+, sampling, agentic workflow."""
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"

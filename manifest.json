@@ -1,8 +1,8 @@
 {
   "manifest_version": "0.2",
   "name": "discord-mcp",
-  "version": "0.3.0-beta",
-  "description": "FastMCP 3.2 Discord bridge - 36 portmanteau operations, LanceDB RAG, sampling-based agentic workflows, bundled skills, and SOTA web dashboard",
+  "version": "0.3.0",
+  "description": "FastMCP 3.4+ Discord bridge - 43 portmanteau operations, LanceDB RAG, sampling-based agentic workflows, Prefab UI cards, bundled skills, and SOTA web dashboard",
   "author": {
     "name": "Sandra Schieder"
   },
@@ -20,8 +20,8 @@
   },
   "tools": [
     {
-      "name": "discord",
-      "description": "Unified Discord portmanteau - 36 operations: guilds, channels, messages, moderation, roles, invites, webhooks, emojis, stickers, audit log, RAG"
+      "name": "discord_tool",
+      "description": "Unified Discord portmanteau - 43 operations: guilds, channels, messages, moderation, roles, invites, webhooks, emojis, stickers, audit log, RAG"
     },
     {
       "name": "discord_agentic_workflow",

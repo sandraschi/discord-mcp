@@ -24,10 +24,21 @@ def test_meta_endpoint():
     assert resp.status_code == 200
     body = resp.json()
     assert body["service"] == "discord-mcp"
+    assert body["version"] == "0.3.0"
     assert "tools" in body
-    assert "discord" in body["tools"]
+    assert "discord_tool" in body["tools"]
+    assert "show_guilds_card" in body["tools"]
     assert "prompts" in body
     assert "resources" in body
+
+
+def test_diagnostics_endpoint():
+    resp = client.get("/api/v1/diagnostics")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["success"] is True
+    assert body["server"] == "discord-mcp"
+    assert body["version"] == "0.3.0"
 
 
 def test_skills_endpoint():

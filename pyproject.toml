@@ -47,6 +47,7 @@ ignore = ["S101", "B008", "S106", "RUF012", "S603", "S607", "S324", "E402", "E50
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*" = ["T20"]
 "scripts/**/*" = ["T20"]
+"scripts/cua-smoke.py" = ["S110", "S310"]
 
 [tool.ruff.format]
 quote-style = "double"
