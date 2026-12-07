@@ -24,6 +24,10 @@
       "description": "Unified Discord portmanteau - 43 operations: guilds, channels, messages, moderation, roles, invites, webhooks, emojis, stickers, audit log, RAG"
     },
     {
+      "name": "discord_fleet_tool",
+      "description": "Fleet control plane, DevCraft bridge, Memops distiller, and Forum/Thread/Reaction primitives (15 operations)"
+    },
+    {
       "name": "discord_agentic_workflow",
       "description": "Multi-step agentic task using MCP sampling (SEP-1577)"
     },

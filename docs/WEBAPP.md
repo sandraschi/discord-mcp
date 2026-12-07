@@ -21,7 +21,10 @@
 | Favorites | `/favorites` | Saved server/channel shortcuts |
 | Trawl | `/trawl` | Bulk message fetch |
 | RAG (LanceDB) | `/rag` | Ingest and semantic search |
-| Statistics | `/stats` | Server/channel stats |
+| Slack bridge | `/bridge` | Discord-to-Slack webhook channel forwarding |
+| DevCraft & Fleet | `/devcraft` | DevCraft cockpit KPIs, morning digest, repo-channel auto-router, fleet notify bus, remote approvals, Memops distiller |
+| Rules engine | `/rules` | No-code inbound message automation rules |
+| Statistics | `/stats` | Persistent SQLite analytics, latency/error/rate-limit KPIs, message volume chart |
 | Tools | `/tools` | Run MCP tools from the browser |
 | Skills | `/skills` | Bundled skill previews |
 | Apps | `/apps` | Fleet app links |
@@ -41,11 +44,31 @@ health on :10756/:10757. Never taskkill the service child.
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| GET | `/api/v1/health` | Status, `token_set`, rate limits, sampling, `mcp_http_path` |
+| GET | `/health`, `/api/health`, `/api/v1/health` | Standard fleet health (`version`, `git_sha`, `uptime_seconds`, `shutting_down`, `token_set`, sampling) |
+| GET | `/api/v1/diagnostics` | Structured runtime diagnostics for native/CUA smoke checks |
 | GET | `/api/v1/meta` | Tools, prompts, resources, skills |
+| POST | `/api/shutdown` | Orderly exit (200 + 500ms delayed exit for NSSM) |
 | GET | `/api/v1/skills` | Skill previews |
 | POST | `/api/v1/agentic` | Agentic workflow (HTTP) |
 | GET | `/api/v1/providers` | Sampling provider info |
+
+### Fleet Notify Bus, DevCraft Bridge & Memops Distiller
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| POST | `/api/v1/notify` | Dispatch severity embed with topic/repo routing and `dedupe_key` thread grouping |
+| GET / POST / DELETE | `/api/v1/notify/routes` | Manage `topic:*` / `repo:*` / `default` channel routes in SQLite |
+| GET | `/api/v1/notify/history` | Recent fleet notification dispatches |
+| GET | `/api/v1/devcraft/status` | Live DevCraft cockpit telemetry (`devcraft-mcp.exe`) |
+| POST | `/api/v1/devcraft/digest` | Post DevCraft morning KPI digest embed |
+| POST | `/api/v1/devcraft/sync-channels` | Auto-map guild channels to local `D:\Dev\repos` checkouts |
+| GET / POST | `/api/v1/devcraft/approvals` | List or create phone-in-the-loop approval cards |
+| POST | `/api/v1/devcraft/approvals/{id}/resolve` | Approve or reject a pending remote approval |
+| POST | `/api/v1/distill/memops` | Summarize channel/thread with Ollama and save to `advanced-memory-mcp` (`:10705`) |
+| POST | `/api/v1/reactions/trigger` | Invoke emoji workflow (approvals, Memops distill, DevCraft todo, RAG bookmark) |
+| PATCH | `/api/v1/threads/{thread_id}` | Archive or lock a Discord thread |
+| POST | `/api/v1/channels/{channel_id}/forum-posts` | Create a new post in a Forum channel |
+| GET / POST | `/api/v1/channels/{channel_id}/messages/{message_id}/reactions` | Add or list emoji reactions |
 
 ### Servers & channels
 

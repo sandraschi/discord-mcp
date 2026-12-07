@@ -2,7 +2,7 @@
 
 ## LLM Context
 
-> FastMCP 3.2 Discord bridge: 36 portmanteau operations, LanceDB RAG, sampling-based agentic workflows, bundled skills.
+> FastMCP 3.4+ Discord bridge: 43 core portmanteau operations (`discord_tool`), 15 fleet/DevCraft/extended operations (`discord_fleet_tool`), Prefab UI cards, WAL SQLite fleet notify bus, LanceDB RAG, Memops distiller, sampling-based agentic workflows, and bundled skills.
 
 - [llms-full.txt](llms-full.txt) — full tool documentation, architecture, env vars, troubleshooting
 - [README.md](README.md) — quick start and feature overview

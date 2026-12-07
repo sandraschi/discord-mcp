@@ -1,6 +1,6 @@
 # discord-mcp Full Documentation
 
-FastMCP 3.2 Discord MCP server — 43 portmanteau operations, sampling, agentic workflow, and SOTA webapp.
+FastMCP 3.4+ Discord MCP server -- 43 core portmanteau operations (`discord_tool`), 15 fleet/DevCraft/extended operations (`discord_fleet_tool`), Prefab UI cards, WAL SQLite notify bus, Memops distiller, sampling, agentic workflow, and SOTA webapp.
 
 ## Overview
 
@@ -58,6 +58,15 @@ All Discord operations are consolidated into a single portmanteau tool:
 | rag_ingest | Ingest channel messages into LanceDB for RAG |
 | rag_query | Semantic search over ingested messages |
 
+### discord_fleet_tool(operation=...)
+
+15 fleet control-plane, DevCraft bridge, Memops distiller, and extended Discord operations:
+`notify_fleet`, `list_notify_routes`, `set_notify_route`, `devcraft_status`, `devcraft_digest`, `sync_repo_channels`, `request_approval`, `resolve_approval`, `distill_to_memops`, `trigger_reaction`, `create_thread`, `archive_thread`, `create_forum_post`, `add_reaction`, `list_reactions`.
+
+### Prefab UI Cards
+
+`show_guilds_card`, `show_guild_channels_card`, `show_messages_card`.
+
 ### discord_agentic_workflow(goal, ctx)
 
 Multi-step agentic task using sampling.
@@ -83,12 +92,17 @@ Contextual help for any tool topic.
 | DISCORD_COMMS_AUTOSTART | 0 | Autostart inbound watcher |
 | DISCORD_COMMS_CHANNELS | — | Comma-separated channel IDs to watch |
 | DISCORD_TAURI | 0 | Set when running inside Tauri WebView |
+| DISCORD_MCP_DB | data/discord_mcp.db | WAL SQLite store for analytics, notify routes/threads, and approvals |
+| DISCORD_NOTIFY_CHANNEL_ID | - | Fallback Discord channel for `POST /api/v1/notify` |
+| DEVCRAFT_MCP_BIN | auto | Path to `devcraft-mcp.exe` for DevCraft bridge |
+| MEMOPS_URL | http://localhost:10705 | Advanced Memory REST API for Discord-to-Memops distillation |
 
 ## Architecture
 
-- FastAPI backend with FastMCP 3.2 dual transport (stdio + HTTP)
-- Portmanteau tool: `discord(operation=...)` dispatches internally
-- LanceDB for RAG (optional, requires sentence-transformers)
+- FastAPI backend with FastMCP 3.4+ dual transport (stdio + streamable HTTP `/mcp`) and composed lifespan
+- Portmanteau tools: `discord_tool(operation=...)` (core REST) and `discord_fleet_tool(operation=...)` (fleet/DevCraft/Memops/forums/reactions)
+- WAL-mode SQLite (`storage.py`) for durable analytics, fleet notify routes, dedupe threads, and remote approvals
+- LanceDB for RAG (default Ollama `nomic-embed-text`, 768d)
 - Rate limiter with per-channel and global limits
 - Comms lane: background message watcher with webhook delivery
 - Sampling handler (Ollama or client LLM) for agentic workflows

@@ -6,6 +6,7 @@
   "categories": ["messaging", "moderation", "search", "agentic"],
   "tools": [
     "discord_tool",
+    "discord_fleet_tool",
     "discord_agentic_workflow",
     "discord_help",
     "show_guilds_card",

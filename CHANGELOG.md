@@ -1,5 +1,14 @@
 
 ## [Unreleased]
+### Added & Fixed (2026-12-07)
+- **WAL SQLite persistence (`storage.py`)**: durable `data/discord_mcp.db` for analytics counters/hourly volume (survives NSSM restarts), fleet notify routes, deduplicated incident threads, dispatch history, and remote gatekeeper approvals.
+- **Universal Fleet Notification Bus (`notify.py`)**: `POST /api/v1/notify` + route CRUD (`/api/v1/notify/routes`, `/api/v1/notify/history`) with `explicit > repo:<name> > topic:<name> > default > DISCORD_NOTIFY_CHANNEL_ID` resolution, severity-styled embeds, rate-limit checks, and `dedupe_key` thread grouping.
+- **DevCraft Fleet Control Plane (`devcraft_bridge.py`)**: bridges to `devcraft-mcp.exe tool <NAME>` for morning digest push (`POST /api/v1/devcraft/digest`), per-repo channel auto-mapping (`POST /api/v1/devcraft/sync-channels`), mobile chat commands (`!todo`, `!claim`, `!release`, `!status`, `!ci`) in watched channels, and phone-in-the-loop approvals (`/api/v1/devcraft/approvals`).
+- **Discord-to-Memops Distiller & Reaction Triggers (`distiller.py`)**: summarizes Discord channels/threads via local Ollama and writes notes to `advanced-memory-mcp` REST (`http://localhost:10705/api/v1/main/knowledge/entities`); emoji workflows (approve/reject approvals, Memops distill, DevCraft todo, RAG bookmark).
+- **Extended Discord Primitives & `discord_fleet_tool` (`ops_extended.py`, `routes_v2.py`)**: Forum post creation, thread create/archive, reaction add/list, and a 15-operation `discord_fleet_tool` portmanteau registered on FastMCP.
+- **Webapp `DevCraft & Fleet` page (`/devcraft`)**: live DevCraft cockpit KPIs, digest push, repo-channel auto-mapper, fleet notify route manager/tester, approval queue, and Memops distiller.
+- **Lifespan & Gate Hygiene**: composed `_discord_mcp_http.lifespan(app)` inside a single `@asynccontextmanager` (fixing silently ignored `@app.on_event` hooks), added `GET /api/v1/diagnostics`, aligned version to `0.3.0` across `__init__.py`/manifests/`/api/v1/meta`, fixed `ruff check .` & `ruff format --check .` (91 files green), excluded `dist/` in `webapp/biome.json`, removed tracked `justfile.bak-*` files, and expanded test suite to 106 passing tests.
+
 ### Fixed (2026-10-09, assfix)
 - **Orderly shutdown:** new `POST /api/shutdown` (200 + 500 ms delayed exit) so
   the NSSM/fleet launcher restarts without hard-killing mid-write flows.

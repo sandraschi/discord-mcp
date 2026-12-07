@@ -4,14 +4,14 @@
   <a href="https://github.com/casey/just"><img src="https://img.shields.io/badge/just-ready_to_go-7c5cfc?style=flat-square&logo=just&logoColor=white" alt="Just"></a>
   <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json" alt="Ruff"></a>
   <a href="https://python.org"><img src="https://img.shields.io/badge/Python-3.13+-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python"></a>
-  <a href="tests/"><img src="https://img.shields.io/badge/tests-67%20passing-brightgreen?style=flat-square" alt="Tests"></a>
+  <a href="tests/"><img src="https://img.shields.io/badge/tests-106%20passing-brightgreen?style=flat-square" alt="Tests"></a>
   <a href="https://biomejs.dev"><img src="https://img.shields.io/badge/Linted_with-Biome-60a5fa?style=flat-square&logo=biome&logoColor=white" alt="Biome"></a>
-  <a href="https://github.com/PrefectHQ/fastmcp"><img src="https://img.shields.io/badge/FastMCP-3.2-7c5cfc?style=flat-square" alt="FastMCP"></a>
+  <a href="https://github.com/PrefectHQ/fastmcp"><img src="https://img.shields.io/badge/FastMCP-3.4+-7c5cfc?style=flat-square" alt="FastMCP"></a>
 </p>
 
-Connect your Discord bot to MCP clients -- list servers, send messages, moderate members, search message history with RAG, and run agentic workflows from Cursor or Claude Desktop.
+Connect your Discord bot to MCP clients -- list servers, send messages, moderate members, search message history with RAG, run agentic workflows, and bridge Discord with DevCraft and Memops from Cursor or Claude Desktop.
 
-**v0.3.0** · 43 operations · FastMCP 3.2 · Comms lane · [Releases](https://github.com/sandraschi/discord-mcp/releases)
+**v0.3.0** · 43 core + 15 fleet ops · FastMCP 3.4+ · Comms lane · [Releases](https://github.com/sandraschi/discord-mcp/releases)
 
 ---
 
@@ -28,8 +28,11 @@ Connect your Discord bot to MCP clients -- list servers, send messages, moderate
 
 ## Features
 
-- **43 Discord operations** in one portmanteau tool -- messaging, moderation, roles, webhooks, audit log, channel management (create/update/move, pins, threads), RAG
-- **Fleet web dashboard** -- servers catalog with global selection, channel tree, decoded audit log, servers, channels, messages, agentic chat, LanceDB search (ports **10756** / **10757**)
+- **43 Discord operations** in `discord_tool` plus **15 fleet/extended operations** in `discord_fleet_tool` -- messaging, moderation, roles, webhooks, audit log, forums, threads, reactions, RAG, and fleet automation
+- **DevCraft Fleet Control Plane & Universal Notify Bus** -- morning digest embeds, per-repo channel auto-routing, `POST /api/v1/notify` with `dedupe_key` thread grouping, mobile `!todo`/`!claim`/`!release`/`!status`/`!ci` commands, and phone-in-the-loop `#approvals`
+- **Discord-to-Memops Distiller & Reaction Triggers** -- summarize channels/threads via local Ollama into `advanced-memory-mcp` (`:10705`), plus emoji-driven workflows
+- **WAL SQLite Persistence** -- durable `data/discord_mcp.db` for analytics telemetry, notify routes/history, deduplicated threads, and remote approvals
+- **Fleet web dashboard** -- servers catalog with global selection, channel tree, decoded audit log, DevCraft & Fleet cockpit (`/devcraft`), agentic chat, LanceDB search (ports **10756** / **10757**)
 - **Agentic workflow** -- describe a goal; server uses sampling + tools (SEP-1577); model auto-resolves to an installed Ollama model
 - **Dual transport** -- stdio for IDE hosts, streamable HTTP at `/mcp` for remote clients
 - **Built-in safety** -- anti-spam rate limits, Discord 429 auto-retry, bind localhost only
