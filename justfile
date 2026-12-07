@@ -11,7 +11,7 @@ default:
 
 # Install all dependencies (Python + webapp)
 bootstrap:
-    Set-Location '{{justfile_directory()}}'; uv sync --extra dev; Set-Location '{{justfile_directory()}}\webapp'; npm install
+    Set-Location '{{justfile_directory()}}'; uv sync --extra dev; Set-Location '{{justfile_directory()}}\webapp'; bun install
 
 # --- Serve ---
 
@@ -24,17 +24,17 @@ dev: serve
 
 # Start the frontend only (Vite dev server)
 web:
-    Set-Location '{{justfile_directory()}}\webapp'; npm run dev
+    Set-Location '{{justfile_directory()}}\webapp'; bun run dev
 
 # --- Quality ---
 
 # Execute Ruff SOTA v13.1 linting
 lint:
-    Set-Location '{{justfile_directory()}}'; uv run ruff check .; Set-Location '{{justfile_directory()}}\webapp'; npx @biomejs/biome ci .
+    Set-Location '{{justfile_directory()}}'; uv run ruff check .; Set-Location '{{justfile_directory()}}\webapp'; bun run biome:ci
 
 # Execute Ruff SOTA v13.1 fix and formatting
 fix:
-    Set-Location '{{justfile_directory()}}'; uv run ruff check . --fix --unsafe-fixes; uv run ruff format .; Set-Location '{{justfile_directory()}}\webapp'; npx @biomejs/biome check --write .
+    Set-Location '{{justfile_directory()}}'; uv run ruff check . --fix --unsafe-fixes; uv run ruff format .; Set-Location '{{justfile_directory()}}\webapp'; bun run biome
 
 # --- Hardening ---
 
