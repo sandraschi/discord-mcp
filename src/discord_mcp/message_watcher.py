@@ -201,6 +201,18 @@ async def _dispatch_inbound(config: dict[str, Any], raw_message: dict[str, Any])
     except Exception as exc:
         logger.debug("Failed to record analytics: %s", exc)
 
+    if str(message.get("content") or "").strip().startswith("!"):
+        try:
+            from .devcraft_bridge import handle_discord_devcraft_command
+
+            await handle_discord_devcraft_command(
+                channel_id=str(message.get("channel_id") or ""),
+                content=str(message.get("content") or ""),
+                author=str(message.get("author") or "discord"),
+            )
+        except Exception as exc:
+            logger.error("DevCraft command dispatch failed: %s", exc)
+
     if config.get("auto_rag"):
         try:
             from .rag import ingest_messages

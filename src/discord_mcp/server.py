@@ -311,6 +311,10 @@ mcp.tool()(discord_help)
 mcp.tool()(discord_agentic_workflow)
 register_prefab_tools(mcp)
 
+from .ops_extended import register_fleet_tools
+
+register_fleet_tools(mcp)
+
 
 async def start_message_watcher_tool(
     mode: Annotated[str, PydanticField(description="gateway (real-time) or poll (REST).")] = "gateway",
@@ -467,6 +471,10 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Discord MCP", lifespan=_lifespan)
+
+from .routes_v2 import router as _v2_router
+
+app.include_router(_v2_router)
 
 
 app.add_middleware(
@@ -811,6 +819,7 @@ async def meta():
         "mcp_path": "/mcp",
         "tools": [
             "discord_tool",
+            "discord_fleet_tool",
             "discord_help",
             "discord_agentic_workflow",
             "show_guilds_card",
