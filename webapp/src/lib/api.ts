@@ -703,6 +703,59 @@ export const api = {
     }),
   getAnalyticsStats: () =>
     request<AnalyticsStatsResponse>("/api/v1/stats/analytics"),
+  getDevCraftStatus: () =>
+    request<DevCraftStatusResponse>("/api/v1/devcraft/status"),
+  postDevCraftDigest: (channelId = "", dryRun = false) =>
+    request<Record<string, unknown>>("/api/v1/devcraft/digest", {
+      method: "POST",
+      body: JSON.stringify({ channel_id: channelId, dry_run: dryRun }),
+    }),
+  syncRepoChannels: (guildId: string) =>
+    request<{ success: boolean; matched_count?: number; error?: string }>(
+      "/api/v1/devcraft/sync-channels",
+      { method: "POST", body: JSON.stringify({ guild_id: guildId }) },
+    ),
+  getNotifyRoutes: () =>
+    request<{ success: boolean; routes: NotifyRoute[] }>("/api/v1/notify/routes"),
+  upsertNotifyRoute: (route_key: string, channel_id: string, label = "") =>
+    request<{ success: boolean; route: NotifyRoute }>("/api/v1/notify/routes", {
+      method: "POST",
+      body: JSON.stringify({ route_key, channel_id, label }),
+    }),
+  deleteNotifyRoute: (routeKey: string) =>
+    request<{ success: boolean }>(`/api/v1/notify/routes/${encodeURIComponent(routeKey)}`, {
+      method: "DELETE",
+    }),
+  getNotifyHistory: (limit = 20) =>
+    request<{ success: boolean; history: NotifyHistoryRow[] }>(`/api/v1/notify/history?limit=${limit}`),
+  sendFleetNotify: (payload: {
+    title: string;
+    body?: string;
+    severity?: string;
+    topic?: string;
+    repo?: string;
+    dedupe_key?: string;
+    channel_id?: string;
+    dry_run?: boolean;
+  }) =>
+    request<Record<string, unknown>>("/api/v1/notify", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getApprovals: (status?: string) =>
+    request<{ success: boolean; approvals: DevCraftApproval[] }>(
+      `/api/v1/devcraft/approvals${status ? `?status=${encodeURIComponent(status)}` : ""}`,
+    ),
+  resolveApproval: (approvalId: string, decision: "approved" | "rejected") =>
+    request<{ success: boolean; approval: DevCraftApproval }>(
+      `/api/v1/devcraft/approvals/${encodeURIComponent(approvalId)}/resolve`,
+      { method: "POST", body: JSON.stringify({ decision, resolved_by: "webapp" }) },
+    ),
+  distillToMemops: (payload: { channel_id: string; title?: string; folder?: string; limit?: number; dry_run?: boolean }) =>
+    request<Record<string, unknown>>("/api/v1/distill/memops", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };
 
 export interface IntentsResponse {
@@ -826,4 +879,57 @@ export interface AnalyticsStatsResponse {
     time: string;
     messages: number;
   }[];
+  persisted?: boolean;
+}
+
+export interface DevCraftStatusResponse {
+  available: boolean;
+  binary?: string | null;
+  error?: string | null;
+  status?: {
+    version?: string;
+    root?: string;
+    crafts?: number;
+    dirty_worktrees?: number;
+    todos_open?: number;
+    claims?: number;
+    stale_claims?: number;
+    open_issues?: number;
+    open_prs?: number;
+    sync_drift?: number;
+    digest_age_hours?: number;
+    digest_stale?: boolean;
+  } | null;
+}
+
+export interface NotifyRoute {
+  route_key: string;
+  channel_id: string;
+  label: string;
+  updated_at: string;
+}
+
+export interface NotifyHistoryRow {
+  id: number;
+  topic: string;
+  repo: string;
+  severity: string;
+  title: string;
+  channel_id: string;
+  thread_id: string;
+  dedupe_key: string;
+  created_at: string;
+}
+
+export interface DevCraftApproval {
+  id: string;
+  title: string;
+  action: string;
+  details: string;
+  channel_id: string;
+  message_id: string;
+  status: string;
+  resolved_by: string;
+  created_at: string;
+  resolved_at: string;
 }

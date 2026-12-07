@@ -8,6 +8,7 @@ import Channels from "./pages/Channels";
 import Chat from "./pages/Chat";
 import Comms from "./pages/Comms";
 import Dashboard from "./pages/Dashboard";
+import DevCraft from "./pages/DevCraft";
 import EmbedBuilder from "./pages/EmbedBuilder";
 import Favorites from "./pages/Favorites";
 import Guilds from "./pages/Guilds";
@@ -58,6 +59,7 @@ export default function App() {
         <Route path="/rag" element={<Rag />} />
         <Route path="/scheduled" element={<ScheduledMessages />} />
         <Route path="/bridge" element={<Bridge />} />
+        <Route path="/devcraft" element={<DevCraft />} />
         <Route path="/rules" element={<Rules />} />
         <Route path="/stats" element={<Stats />} />
         <Route path="/tools" element={<Tools />} />

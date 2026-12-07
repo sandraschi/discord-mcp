@@ -31,6 +31,7 @@ import {
   Network,
   Palette,
   Share2,
+  Rocket,
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
 
@@ -57,6 +58,7 @@ const navItems = [
   { path: "/scheduled", label: "Scheduled", icon: Calendar },
   { path: "/rag", label: "RAG (LanceDB)", icon: Database },
   { path: "/bridge", label: "Slack bridge", icon: Share2 },
+  { path: "/devcraft", label: "DevCraft & Fleet", icon: Rocket },
   { path: "/rules", label: "Rules engine", icon: Cpu },
   { path: "/stats", label: "Statistics", icon: BarChart3 },
   { path: "/tools", label: "Tools", icon: Terminal },
