@@ -2,9 +2,48 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
+:root,
+html[data-theme="obsidian"] {
   color-scheme: dark;
+  --bg-canvas: #07070a;
+  --bg-surface: #0f0f14;
+  --accent-glow-1: rgba(99, 102, 241, 0.09);
+  --accent-glow-2: rgba(139, 92, 246, 0.06);
 }
+
+html[data-theme="carbon"] {
+  color-scheme: dark;
+  --bg-canvas: #0b0d10;
+  --bg-surface: #13171d;
+  --accent-glow-1: rgba(16, 185, 129, 0.08);
+  --accent-glow-2: rgba(56, 189, 248, 0.06);
+}
+
+html[data-theme="synthwave"] {
+  color-scheme: dark;
+  --bg-canvas: #0c0617;
+  --bg-surface: #160c28;
+  --accent-glow-1: rgba(236, 72, 153, 0.14);
+  --accent-glow-2: rgba(34, 211, 238, 0.1);
+}
+
+html[data-theme="daylight"] {
+  color-scheme: light;
+  --bg-canvas: #07070a;
+  --bg-surface: #0f0f12;
+  --accent-glow-1: rgba(99, 102, 241, 0.05);
+  --accent-glow-2: rgba(139, 92, 246, 0.04);
+  filter: invert(0.94) hue-rotate(180deg);
+  background: #f4f4f5;
+}
+
+html[data-theme="daylight"] img,
+html[data-theme="daylight"] video,
+html[data-theme="daylight"] canvas,
+html[data-theme="daylight"] iframe {
+  filter: invert(1) hue-rotate(180deg);
+}
+
 *,
 *::before,
 *::after {
@@ -12,26 +51,13 @@
   padding: 0;
   box-sizing: border-box;
 }
+
 html,
 body,
 #root {
   width: 100%;
   height: 100%;
   font-family: system-ui, -apple-system, sans-serif;
-  background-color: #0a0a0c;
+  background-color: var(--bg-canvas);
   color: #e2e8f0;
-}
-
-/* EXPERIMENTAL light mode (invert hack) — NOT fleet standard, reversible.
-   Toggling .dark off <html> inverts the whole UI. Remove this block to
-   revert to permanently-dark. */
-html:not(.dark) {
-  filter: invert(1) hue-rotate(180deg);
-  background: #f4f4f5;
-}
-html:not(.dark) img,
-html:not(.dark) video,
-html:not(.dark) canvas,
-html:not(.dark) iframe {
-  filter: invert(1) hue-rotate(180deg);
 }

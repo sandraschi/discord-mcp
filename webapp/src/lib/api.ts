@@ -756,6 +756,17 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  triggerReaction: (payload: {
+    emoji: string;
+    channel_id: string;
+    message_id?: string;
+    content?: string;
+    author?: string;
+  }) =>
+    request<Record<string, unknown>>("/api/v1/reactions/trigger", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };
 
 export interface IntentsResponse {

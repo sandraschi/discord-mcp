@@ -78,6 +78,7 @@ export interface MessageActions {
   onDelete?: (m: Message) => void;
   onEdit?: (m: Message, content: string) => Promise<void> | void;
   onPin?: (m: Message) => void;
+  onQuickAction?: (m: Message, emoji: "brain" | "pushpin" | "bookmark") => void;
   busyId?: string | null;
 }
 
@@ -93,6 +94,37 @@ function ItemActions({
   const busy = actions.busyId === m.id;
   return (
     <span className="inline-flex items-center gap-2 ml-auto">
+      {actions.onQuickAction && (
+        <>
+          <button
+            type="button"
+            onClick={() => actions.onQuickAction?.(m, "brain")}
+            disabled={busy}
+            title="Distill channel to Memops"
+            className="text-xs px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-300 hover:bg-purple-500/25 disabled:opacity-40"
+          >
+            Memops
+          </button>
+          <button
+            type="button"
+            onClick={() => actions.onQuickAction?.(m, "pushpin")}
+            disabled={busy}
+            title="Add message as DevCraft Todo"
+            className="text-xs px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/25 disabled:opacity-40"
+          >
+            Todo
+          </button>
+          <button
+            type="button"
+            onClick={() => actions.onQuickAction?.(m, "bookmark")}
+            disabled={busy}
+            title="Bookmark message into LanceDB RAG"
+            className="text-xs px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-40"
+          >
+            RAG
+          </button>
+        </>
+      )}
       {actions.onEdit && (
         <button
           type="button"

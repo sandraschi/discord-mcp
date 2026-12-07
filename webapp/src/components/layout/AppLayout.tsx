@@ -1,9 +1,11 @@
-import type React from "react";
-import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
 import { AlertCircle, RefreshCw } from "lucide-react";
+import type React from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { api, type Health } from "@/lib/api";
+import { applyTheme, getStoredTheme, nextTheme, type ThemeId } from "@/lib/theme";
 import { useServerStore } from "@/store/serverStore";
+import CommandPalette from "./CommandPalette";
 import LoggerPanel, { type LogEntry } from "./LoggerPanel";
 import Sidebar from "./Sidebar";
 import TopBar from "./TopBar";
@@ -32,7 +34,16 @@ const PAGE_COPY: Record<string, { title: string; subtitle?: string }> = {
   "/favorites": { title: "Favorites", subtitle: "Saved servers and channels." },
   "/trawl": { title: "Trawl", subtitle: "Scan patterns across channels." },
   "/rag": { title: "RAG", subtitle: "LanceDB ingest and semantic search." },
-  "/stats": { title: "Statistics", subtitle: "Server presence and counts." },
+  "/devcraft": {
+    title: "DevCraft & Fleet",
+    subtitle: "Morning digest, repo-channel routing, notify bus, approvals, and Memops distiller.",
+  },
+  "/bridge": { title: "Slack Bridge", subtitle: "Forward Discord channels to Slack webhooks." },
+  "/rules": { title: "Rules Engine", subtitle: "Automated inbound message rules." },
+  "/comms": { title: "Comms Watcher", subtitle: "Gateway and poll inbound message stream." },
+  "/recents": { title: "Recents", subtitle: "Latest messages across active channels." },
+  "/tree": { title: "Server Tree", subtitle: "Collapsible category, channel, and thread hierarchy." },
+  "/stats": { title: "Statistics", subtitle: "Persisted SQLite telemetry and server presence." },
   "/tools": { title: "Tools", subtitle: "MCP tool surface (stdio + HTTP)." },
   "/skills": { title: "Skills", subtitle: "Bundled SKILL.md resources." },
   "/apps": { title: "Apps", subtitle: "Fleet and related services." },
@@ -49,7 +60,28 @@ function ts() {
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [theme, setTheme] = useState<ThemeId>(() => getStoredTheme());
   const location = useLocation();
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  const cycleTheme = useCallback(() => {
+    setTheme((prev) => nextTheme(prev));
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
   const copy = PAGE_COPY[location.pathname] ?? {
     title: "Discord MCP",
     subtitle: "Fleet dashboard",
@@ -107,20 +139,35 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div className="flex w-screen h-screen bg-[#07070a] text-slate-200 overflow-hidden font-sans">
+    <div
+      className="flex w-screen h-screen text-slate-200 overflow-hidden font-sans"
+      style={{ backgroundColor: "var(--bg-canvas)" }}
+    >
       <Sidebar
         isCollapsed={isCollapsed}
         onToggle={() => setIsCollapsed(!isCollapsed)}
       />
-      <main className="flex-1 flex flex-col overflow-hidden bg-[#07070a] relative min-w-0">
-        <div className="absolute top-0 right-0 w-[520px] h-[520px] bg-indigo-600/[0.07] blur-[140px] rounded-full -translate-y-1/2 translate-x-1/3 pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-violet-600/[0.05] blur-[100px] rounded-full translate-y-1/3 -translate-x-1/4 pointer-events-none" />
+      <main
+        className="flex-1 flex flex-col overflow-hidden relative min-w-0"
+        style={{ backgroundColor: "var(--bg-canvas)" }}
+      >
+        <div
+          className="absolute top-0 right-0 w-[520px] h-[520px] blur-[140px] rounded-full -translate-y-1/2 translate-x-1/3 pointer-events-none"
+          style={{ backgroundColor: "var(--accent-glow-1)" }}
+        />
+        <div
+          className="absolute bottom-0 left-0 w-[400px] h-[400px] blur-[100px] rounded-full translate-y-1/3 -translate-x-1/4 pointer-events-none"
+          style={{ backgroundColor: "var(--accent-glow-2)" }}
+        />
         <div className="flex-1 overflow-y-auto relative z-10 pb-36 w-full">
           <div className="max-w-7xl mx-auto w-full px-6 lg:px-10 pt-8">
             <TopBar
               title={copy.title}
               subtitle={copy.subtitle}
               health={health}
+              theme={theme}
+              onCycleTheme={cycleTheme}
+              onOpenPalette={() => setPaletteOpen(true)}
             />
             {guildsLoading && guilds.length === 0 && (
               <p className="text-slate-400 text-sm mb-4">Loading servers…</p>
@@ -146,6 +193,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </main>
       <LoggerPanel lines={logs} />
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onCycleTheme={cycleTheme}
+      />
     </div>
   );
 }

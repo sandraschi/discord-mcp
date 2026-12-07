@@ -170,6 +170,41 @@ export default function Messages() {
     }
   };
 
+  const [quickNotice, setQuickNotice] = useState<string | null>(null);
+
+  const handleQuickAction = async (
+    m: Message,
+    emoji: "brain" | "pushpin" | "bookmark",
+  ) => {
+    if (!channelId.trim()) return;
+    setModBusy(m.id);
+    setErr(null);
+    setQuickNotice(null);
+    try {
+      const res = await api.triggerReaction({
+        emoji,
+        channel_id: channelId.trim(),
+        message_id: m.id,
+        content: m.content ?? "",
+        author: m.author ?? "discord",
+      });
+      if (!res.success) {
+        setErr(String(res.error ?? "Action failed"));
+      } else {
+        const labels = {
+          brain: "Distilled channel to Memops",
+          pushpin: "Added message as DevCraft Todo",
+          bookmark: "Bookmarked message into LanceDB RAG",
+        };
+        setQuickNotice(labels[emoji]);
+      }
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setModBusy(null);
+    }
+  };
+
   const handleUnpinMessage = async (m: Message) => {
     if (!channelId.trim()) return;
     setModBusy(m.id);
@@ -424,6 +459,11 @@ export default function Messages() {
         <div className="rounded-2xl border border-white/10 bg-[#0f0f12]/80 overflow-hidden">
           <div className="p-4 border-b border-white/10 text-slate-400 text-sm flex items-center justify-between flex-wrap gap-2">
             <span>{messages.length} message(s)</span>
+            {quickNotice && (
+              <span className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
+                {quickNotice}
+              </span>
+            )}
           </div>
           <div className="p-4">
             <MessageViewer
@@ -434,6 +474,7 @@ export default function Messages() {
                 onDelete: handleDeleteMessage,
                 onEdit: handleEditMessage,
                 onPin: handlePinMessage,
+                onQuickAction: handleQuickAction,
                 busyId: modBusy,
               }}
             />
