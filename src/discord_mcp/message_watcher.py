@@ -26,8 +26,8 @@ logger = logging.getLogger("discord-mcp.message_watcher")
 _watcher_task: asyncio.Task | None = None
 _watcher_config: dict[str, Any] = {}
 
-# GUILDS | GUILD_MESSAGES | MESSAGE_CONTENT
-_GATEWAY_INTENTS = (1 << 0) | (1 << 9) | (1 << 15)
+# GUILDS | GUILD_MESSAGES | GUILD_MESSAGE_REACTIONS | MESSAGE_CONTENT
+_GATEWAY_INTENTS = (1 << 0) | (1 << 9) | (1 << 10) | (1 << 15)
 
 _DEFAULT_SCHEDULE_TZ = "Europe/Vienna"
 
@@ -237,6 +237,52 @@ async def _dispatch_inbound(config: dict[str, Any], raw_message: dict[str, Any])
             logger.error("Auto RAG ingestion failed: %s", e)
 
 
+async def _dispatch_reaction_add(raw_event: dict[str, Any]) -> dict[str, Any] | None:
+    """Handle Discord Gateway MESSAGE_REACTION_ADD events for 1-tap mobile workflows."""
+    member = raw_event.get("member") or {}
+    user = member.get("user") or {}
+    if user.get("bot"):
+        return None
+    emoji_obj = raw_event.get("emoji") or {}
+    emoji_name = str(emoji_obj.get("name") or "").strip()
+    channel_id = str(raw_event.get("channel_id") or "").strip()
+    message_id = str(raw_event.get("message_id") or "").strip()
+    author = str(user.get("username") or raw_event.get("user_id") or "discord")
+    if not emoji_name or not channel_id:
+        return None
+
+    content = ""
+    if emoji_name in ("📌", "pushpin", "🔖", "bookmark") and message_id:
+        token = _resolve_discord_token()
+        if token:
+            try:
+                async with httpx.AsyncClient(timeout=10.0) as client:
+                    r = await _discord_request(
+                        client,
+                        "GET",
+                        f"https://discord.com/api/v10/channels/{channel_id}/messages/{message_id}",
+                        headers={"Authorization": f"Bot {token}"},
+                    )
+                    if r.status_code == 200:
+                        content = str(r.json().get("content") or "")
+            except Exception as exc:
+                logger.debug("Could not fetch reacted message content: %s", exc)
+
+    try:
+        from .distiller import handle_reaction_trigger
+
+        return await handle_reaction_trigger(
+            emoji=emoji_name,
+            channel_id=channel_id,
+            message_id=message_id,
+            content=content,
+            author=author,
+        )
+    except Exception as exc:
+        logger.error("Gateway reaction trigger failed: %s", exc)
+        return None
+
+
 async def _poll_loop(config: dict[str, Any]) -> None:
     interval_s = max(10, int(config.get("interval", 30)))
     known: dict[str, set[str]] = {}
@@ -356,6 +402,8 @@ async def _gateway_loop(config: dict[str, Any]) -> None:
                         break
                     elif t == "MESSAGE_CREATE" and isinstance(d, dict):
                         await _dispatch_inbound(config, d)
+                    elif t == "MESSAGE_REACTION_ADD" and isinstance(d, dict):
+                        await _dispatch_reaction_add(d)
 
         except asyncio.CancelledError:
             raise

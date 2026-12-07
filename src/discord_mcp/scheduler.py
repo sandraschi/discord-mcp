@@ -2,15 +2,58 @@
 
 import asyncio
 import logging
+import os
 import sqlite3
 import threading
+import time
+from datetime import datetime
 from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
 
 logger = logging.getLogger("discord-mcp.scheduler")
 
 _DB_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "scheduler.sqlite3"
 _worker_thread: threading.Thread | None = None
 _stop_event = threading.Event()
+
+_automation_lock = threading.Lock()
+_automation_cfg: dict[str, Any] = {
+    "digest_enabled": os.getenv("DISCORD_DEVCRAFT_DIGEST_ENABLED", "0").strip().lower() in ("1", "true", "yes"),
+    "digest_hour": int(os.getenv("DISCORD_DEVCRAFT_DIGEST_HOUR", "8") or "8"),
+    "digest_channel_id": os.getenv("DISCORD_DEVCRAFT_DIGEST_CHANNEL_ID", "").strip(),
+    "ci_watch_enabled": os.getenv("DISCORD_DEVCRAFT_CI_WATCH", "0").strip().lower() in ("1", "true", "yes"),
+    "ci_interval_minutes": max(5, int(os.getenv("DISCORD_DEVCRAFT_CI_INTERVAL_MIN", "15") or "15")),
+    "last_digest_date": "",
+    "last_ci_poll_ts": 0.0,
+}
+
+
+def get_devcraft_automation() -> dict[str, Any]:
+    with _automation_lock:
+        return dict(_automation_cfg)
+
+
+def configure_devcraft_automation(
+    *,
+    digest_enabled: bool | None = None,
+    digest_hour: int | None = None,
+    digest_channel_id: str | None = None,
+    ci_watch_enabled: bool | None = None,
+    ci_interval_minutes: int | None = None,
+) -> dict[str, Any]:
+    with _automation_lock:
+        if digest_enabled is not None:
+            _automation_cfg["digest_enabled"] = bool(digest_enabled)
+        if digest_hour is not None:
+            _automation_cfg["digest_hour"] = max(0, min(23, int(digest_hour)))
+        if digest_channel_id is not None:
+            _automation_cfg["digest_channel_id"] = digest_channel_id.strip()
+        if ci_watch_enabled is not None:
+            _automation_cfg["ci_watch_enabled"] = bool(ci_watch_enabled)
+        if ci_interval_minutes is not None:
+            _automation_cfg["ci_interval_minutes"] = max(5, min(1440, int(ci_interval_minutes)))
+        return dict(_automation_cfg)
 
 
 def _init_db() -> None:
@@ -118,8 +161,34 @@ async def _send_scheduled(conn: sqlite3.Connection, row: sqlite3.Row) -> None:
         )
 
 
+async def _tick_devcraft_automation() -> None:
+    """Run scheduled DevCraft morning digest and periodic CI failure watcher when enabled."""
+    cfg = get_devcraft_automation()
+    if cfg["digest_enabled"]:
+        now_vienna = datetime.now(ZoneInfo("Europe/Vienna"))
+        today_str = now_vienna.strftime("%Y-%m-%d")
+        if now_vienna.hour == cfg["digest_hour"] and cfg["last_digest_date"] != today_str:
+            from .devcraft_bridge import post_morning_digest
+
+            res = await post_morning_digest(channel_id=cfg["digest_channel_id"])
+            with _automation_lock:
+                _automation_cfg["last_digest_date"] = today_str
+            logger.info("Scheduled DevCraft morning digest result: success=%s", res.get("success"))
+
+    if cfg["ci_watch_enabled"]:
+        now_ts = time.time()
+        interval_s = cfg["ci_interval_minutes"] * 60.0
+        if now_ts - float(cfg["last_ci_poll_ts"]) >= interval_s:
+            from .devcraft_bridge import poll_ci_failures_once
+
+            with _automation_lock:
+                _automation_cfg["last_ci_poll_ts"] = now_ts
+            res = await poll_ci_failures_once()
+            logger.info("Scheduled DevCraft CI poll: dispatched=%s", res.get("dispatched"))
+
+
 def _worker_loop() -> None:
-    """Background thread loop - check every 15s for due messages."""
+    """Background thread loop - check every 15s for due messages and DevCraft schedules."""
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     while not _stop_event.is_set():
@@ -132,6 +201,7 @@ def _worker_loop() -> None:
                 loop.run_until_complete(_send_scheduled(conn, row))
             conn.commit()
             conn.close()
+            loop.run_until_complete(_tick_devcraft_automation())
         except Exception as e:
             logger.error("Scheduler worker error: %s", e)
         _stop_event.wait(15)

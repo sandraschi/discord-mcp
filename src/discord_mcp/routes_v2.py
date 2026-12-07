@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from .devcraft_bridge import (
     get_devcraft_overview,
+    poll_ci_failures_once,
     post_morning_digest,
     post_remote_approval,
     sync_repo_channel_routes,
@@ -16,6 +17,7 @@ from .devcraft_bridge import (
 from .distiller import distill_channel_to_memops, handle_reaction_trigger
 from .notify import send_fleet_notification
 from .ops_extended import add_reaction, archive_thread, create_forum_post, create_thread, list_reactions
+from .scheduler import configure_devcraft_automation, get_devcraft_automation
 from .storage import store
 
 router = APIRouter(prefix="/api/v1", tags=["fleet-v2"])
@@ -153,6 +155,36 @@ async def api_devcraft_status():
 @router.post("/devcraft/digest")
 async def api_devcraft_digest(body: DigestBody):
     return await post_morning_digest(channel_id=body.channel_id, dry_run=body.dry_run)
+
+
+class AutomationConfigBody(BaseModel):
+    digest_enabled: bool | None = None
+    digest_hour: int | None = None
+    digest_channel_id: str | None = None
+    ci_watch_enabled: bool | None = None
+    ci_interval_minutes: int | None = None
+
+
+@router.get("/devcraft/automation")
+async def api_get_devcraft_automation():
+    return {"success": True, "automation": get_devcraft_automation()}
+
+
+@router.post("/devcraft/automation")
+async def api_set_devcraft_automation(body: AutomationConfigBody):
+    updated = configure_devcraft_automation(
+        digest_enabled=body.digest_enabled,
+        digest_hour=body.digest_hour,
+        digest_channel_id=body.digest_channel_id,
+        ci_watch_enabled=body.ci_watch_enabled,
+        ci_interval_minutes=body.ci_interval_minutes,
+    )
+    return {"success": True, "automation": updated}
+
+
+@router.post("/devcraft/poll-ci")
+async def api_poll_devcraft_ci(dry_run: bool = False):
+    return await poll_ci_failures_once(dry_run=dry_run)
 
 
 @router.post("/devcraft/sync-channels")

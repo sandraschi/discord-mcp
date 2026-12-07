@@ -275,3 +275,45 @@ async def handle_discord_devcraft_command(
     if channel_id and reply_text:
         await discord_tool(operation="send_message", channel_id=channel_id, content=reply_text)
     return {"command": cmd, "arg": arg, "reply": reply_text}
+
+
+async def poll_ci_failures_once(
+    *,
+    dry_run: bool = False,
+    db: DiscordStore | None = None,
+) -> dict[str, Any]:
+    """Poll DevCraft CI failures and dispatch deduplicated alerts to repo/ci channels."""
+    res = await run_devcraft_tool("devcraft_ci_failures")
+    if not res.get("success"):
+        return {"success": False, "error": res.get("error", "devcraft_ci_failures failed"), "dispatched": 0}
+
+    data = res.get("data")
+    failures: list[dict[str, Any]] = []
+    if isinstance(data, list):
+        failures = [item for item in data if isinstance(item, dict)]
+    elif isinstance(data, dict):
+        raw_list = data.get("failures") or data.get("items") or data.get("runs") or []
+        if isinstance(raw_list, list):
+            failures = [item for item in raw_list if isinstance(item, dict)]
+
+    dispatched: list[dict[str, Any]] = []
+    for item in failures[:15]:
+        repo = str(item.get("repo") or item.get("repository") or item.get("name") or "").strip()
+        workflow = str(item.get("workflow") or item.get("workflow_name") or "CI").strip()
+        url = str(item.get("url") or item.get("html_url") or "").strip()
+        branch = str(item.get("branch") or item.get("head_branch") or "main").strip()
+        title = f"CI Failure: {repo or 'fleet'} ({workflow})"
+        body = f"Branch `{branch}` failed." + (f"\n{url}" if url else "")
+        out = await send_fleet_notification(
+            title=title,
+            body=body,
+            severity="error",
+            topic="ci",
+            repo=repo,
+            dedupe_key=f"ci:{repo or workflow}",
+            dry_run=dry_run,
+            db=db,
+        )
+        dispatched.append({"repo": repo, "workflow": workflow, "result": out})
+
+    return {"success": True, "failures_found": len(failures), "dispatched": len(dispatched), "results": dispatched}
