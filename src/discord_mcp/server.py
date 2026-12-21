@@ -1932,12 +1932,17 @@ async def api_cancel_scheduled(msg_id: int):
     return out
 
 
+def default_port(environ) -> int:
+    """HTTP port when --port is not given: fleet-wide MCP_PORT, else 10756."""
+    return int(environ.get("MCP_PORT") or "10756")
+
+
 def main() -> None:
     import argparse
 
     p = argparse.ArgumentParser()
     p.add_argument("--mode", default="dual", choices=("stdio", "http", "dual"))
-    p.add_argument("--port", type=int, default=10756)
+    p.add_argument("--port", type=int, default=default_port(os.environ))
     args = p.parse_args()
     if args.mode == "stdio":
         asyncio.run(mcp.run_stdio_async())
