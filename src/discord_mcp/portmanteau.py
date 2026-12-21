@@ -840,6 +840,7 @@ def _serialize_message(m: dict) -> dict:
     return {
         "id": m.get("id"),
         "author": author_name,
+        "author_id": str(author["id"]) if author.get("id") else None,
         "content": content,
         "timestamp": m.get("timestamp"),
         "edited_timestamp": m.get("edited_timestamp"),
