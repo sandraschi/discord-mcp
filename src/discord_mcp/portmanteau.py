@@ -796,14 +796,30 @@ async def _get_recent(guild_id: str, max_channels: int = 10, per_channel: int = 
     }
 
 
-async def _send_message(channel_id: str, content: str) -> dict:
+async def send_embeds(channel_id: str, embeds: list[dict], content: str = "") -> dict:
+    """Rate-limited send of a message with embeds (webapp Embed Builder)."""
+    allowed, err = await check_send_message(channel_id, content)
+    if not allowed:
+        return {"success": False, "error": err, "rate_limited": True}
+    try:
+        return await _send_message(channel_id, content, embeds)
+    except httpx.HTTPError as e:
+        return {"success": False, "error": f"Discord request failed: {e}"}
+
+
+async def _send_message(channel_id: str, content: str, embeds: list[dict] | None = None) -> dict:
+    payload: dict = {}
+    if content:
+        payload["content"] = content
+    if embeds:
+        payload["embeds"] = embeds
     async with httpx.AsyncClient(timeout=_DISCORD_HTTP_TIMEOUT) as client:
         r = await _discord_request(
             client,
             "POST",
             f"{DISCORD_API}/channels/{channel_id}/messages",
             headers=_headers(),
-            json={"content": content},
+            json=payload,
         )
         if r.status_code not in (200, 201):
             return _discord_api_error(r)
@@ -841,6 +857,7 @@ def _serialize_message(m: dict) -> dict:
         "id": m.get("id"),
         "author": author_name,
         "author_id": str(author["id"]) if author.get("id") else None,
+        "author_bot": bool(author.get("bot")),
         "content": content,
         "timestamp": m.get("timestamp"),
         "edited_timestamp": m.get("edited_timestamp"),
@@ -899,19 +916,18 @@ async def _export_messages_markdown(channel_id: str, limit: int = 50) -> dict:
 
 
 async def _list_active_threads(channel_id: str) -> dict:
+    """Active threads of one channel. Discord only lists them per guild, so look that up and filter."""
     async with httpx.AsyncClient(timeout=_DISCORD_HTTP_TIMEOUT) as client:
-        r = await _discord_request(
-            client,
-            "GET",
-            f"{DISCORD_API}/channels/{channel_id}/threads/active",
-            headers=_headers(),
-        )
-        if r.status_code == 404:
-            return {"success": True, "threads": [], "count": 0}
+        r = await _discord_request(client, "GET", f"{DISCORD_API}/channels/{channel_id}", headers=_headers())
         if r.status_code != 200:
             return _discord_api_error(r)
-        data = r.json()
-        threads = data.get("threads", []) if isinstance(data, dict) else []
+        guild_id = r.json().get("guild_id")
+        if not guild_id:  # DMs have no threads
+            return {"success": True, "threads": [], "count": 0}
+        r = await _discord_request(client, "GET", f"{DISCORD_API}/guilds/{guild_id}/threads/active", headers=_headers())
+        if r.status_code != 200:
+            return _discord_api_error(r)
+        threads = [t for t in r.json().get("threads", []) if t.get("parent_id") == channel_id]
         out = [
             {
                 "id": t.get("id"),

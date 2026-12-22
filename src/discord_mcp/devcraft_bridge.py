@@ -31,6 +31,15 @@ _KNOWN_DEVCRAFT_PATHS = (
 )
 
 
+_OPERATOR_COMMANDS = ("!todo", "!claim", "!release")
+
+
+def is_operator(author_id: str) -> bool:
+    """True when this Discord user id is in DISCORD_OPERATOR_USER_IDS. Unset means nobody."""
+    allowed = {part.strip() for part in os.getenv("DISCORD_OPERATOR_USER_IDS", "").split(",") if part.strip()}
+    return author_id in allowed
+
+
 def find_devcraft_bin() -> str | None:
     """Resolve the devcraft-mcp executable path."""
     env_bin = os.getenv("DEVCRAFT_MCP_BIN", "").strip()
@@ -200,18 +209,20 @@ async def post_remote_approval(
             channel_id=resolved_ch,
             db=target_db,
         )
-        if res.get("success"):
-            message_id = str(res.get("message_id", ""))
-            # Best-effort add reaction buttons for 1-tap mobile response
-            token = _resolve_discord_token()
-            if token and message_id:
-                headers = _auth_headers(token)
-                async with httpx.AsyncClient(timeout=10.0) as client:
-                    for emoji in ("%E2%9C%85", "%E2%9D%8C"):
-                        await client.put(
-                            f"{DISCORD_API}/channels/{resolved_ch}/messages/{message_id}/reactions/{emoji}/@me",
-                            headers=headers,
-                        )
+        if not res.get("success"):
+            # No card, no pending record: the caller can retry without leaving duplicates.
+            return {"success": False, "posted": False, "error": res.get("error", "Discord post failed")}
+        message_id = str(res.get("message_id", ""))
+        # Best-effort add reaction buttons for 1-tap mobile response
+        token = _resolve_discord_token()
+        if token and message_id:
+            headers = _auth_headers(token)
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                for emoji in ("%E2%9C%85", "%E2%9D%8C"):
+                    await client.put(
+                        f"{DISCORD_API}/channels/{resolved_ch}/messages/{message_id}/reactions/{emoji}/@me",
+                        headers=headers,
+                    )
 
     record = target_db.create_approval(
         title=title,
@@ -220,15 +231,20 @@ async def post_remote_approval(
         channel_id=resolved_ch or "",
         message_id=message_id,
     )
-    return {"success": True, "approval": record, "route_source": route_src}
+    # posted=False: no approvals channel is configured, so the card exists only in the webapp.
+    return {"success": True, "posted": bool(message_id), "approval": record, "route_source": route_src}
 
 
 async def handle_discord_devcraft_command(
     channel_id: str,
     content: str,
     author: str = "discord",
+    author_id: str = "",
 ) -> dict[str, Any] | None:
-    """Parse and execute mobile DevCraft chat commands (`!todo`, `!claim`, `!release`, `!status`, `!ci`)."""
+    """Parse and execute mobile DevCraft chat commands (`!todo`, `!claim`, `!release`, `!status`, `!ci`).
+
+    Commands that change something run only for users in DISCORD_OPERATOR_USER_IDS.
+    """
     text = (content or "").strip()
     if not text.startswith("!"):
         return None
@@ -237,7 +253,10 @@ async def handle_discord_devcraft_command(
     arg = parts[1].strip() if len(parts) > 1 else ""
 
     reply_text = ""
-    if cmd == "!todo" and arg:
+    if cmd in _OPERATOR_COMMANDS and not is_operator(author_id):
+        logger.warning("Refused %s from non-operator %s (%s)", cmd, author, author_id or "no id")
+        reply_text = f"`{cmd}` is limited to the operators of this server."
+    elif cmd == "!todo" and arg:
         res = await run_devcraft_tool("devcraft_todo_add", ["--title", arg])
         reply_text = (
             f"Added DevCraft todo: **{arg}**" if res.get("success") else f"DevCraft todo failed: {res.get('error')}"

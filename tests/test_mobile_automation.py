@@ -17,7 +17,8 @@ client = TestClient(app)
 
 
 @pytest.mark.asyncio
-async def test_gateway_reaction_ignores_bot_and_dispatches_user():
+async def test_gateway_reaction_ignores_bot_and_dispatches_user(monkeypatch):
+    monkeypatch.setenv("DISCORD_OPERATOR_USER_IDS", "480")
     bot_event = {
         "channel_id": "ch_1",
         "message_id": "m_1",
@@ -27,6 +28,7 @@ async def test_gateway_reaction_ignores_bot_and_dispatches_user():
     assert await _dispatch_reaction_add(bot_event) is None
 
     user_event = {
+        "user_id": "480",
         "channel_id": "ch_1",
         "message_id": "m_2",
         "emoji": {"name": "✅"},

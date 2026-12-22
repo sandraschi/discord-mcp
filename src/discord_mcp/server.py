@@ -98,7 +98,7 @@ from .message_watcher import (
     start_message_watcher,
     stop_message_watcher,
 )
-from .portmanteau import _resolve_discord_token, discord_tool
+from .portmanteau import _resolve_discord_token, discord_tool, send_embeds
 from .rate_limit import get_rate_limit_config
 from .sampling import DiscordSamplingHandler
 from .scheduler import (
@@ -1090,7 +1090,8 @@ async def api_recent(guild_id: str, limit_channels: int = 10, per_channel: int =
 
 
 class SendMessageBody(BaseModel):
-    content: str
+    content: str = ""
+    embeds: list[dict] = []
 
 
 class RagIngestBody(BaseModel):
@@ -1286,9 +1287,12 @@ async def api_channel_threads(channel_id: str):
 
 @app.post("/api/v1/channels/{channel_id}/messages")
 async def api_send_message(channel_id: str, body: SendMessageBody = Body(...)):
-    if not body.content.strip():
+    if body.embeds:
+        out = await send_embeds(channel_id, body.embeds, body.content.strip())
+    elif body.content.strip():
+        out = await discord_tool(ctx=None, operation="send_message", channel_id=channel_id, content=body.content)
+    else:
         raise HTTPException(status_code=422, detail="content cannot be empty")
-    out = await discord_tool(ctx=None, operation="send_message", channel_id=channel_id, content=body.content)
     if not out.get("success"):
         status = 429 if out.get("rate_limited") else 502
         raise HTTPException(status_code=status, detail=out.get("error", "Send failed"))
@@ -1813,15 +1817,13 @@ async def api_rag_sync(body: RagSyncBody = Body(...)):
         channel_name=body.channel_name,
     )
 
-    loop = asyncio.get_event_loop()
-    ingest_res = await loop.run_in_executor(
-        None,
+    ingest_res = await asyncio.to_thread(
         ingest_messages,
         msgs,
-        body.guild_name,
-        body.channel_name,
-        body.channel_id,
-        body.guild_id,
+        guild_name=body.guild_name,
+        channel_name=body.channel_name,
+        channel_id=body.channel_id,
+        guild_id=body.guild_id,
     )
     if not ingest_res.get("success"):
         raise HTTPException(status_code=500, detail=ingest_res.get("error", "Ingestion failed"))
@@ -1908,7 +1910,10 @@ class ScheduleMessageBody(BaseModel):
 
 @app.get("/api/v1/scheduled-messages")
 async def api_list_scheduled(status: str | None = None, limit: int = 50):
-    return list_scheduled_messages(status=status, limit=limit)
+    out = list_scheduled_messages(status=status, limit=limit)
+    if not out.get("success"):
+        raise HTTPException(status_code=500, detail=out.get("error", "List failed"))
+    return out
 
 
 @app.post("/api/v1/scheduled-messages")

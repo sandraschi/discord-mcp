@@ -67,12 +67,16 @@ async def evaluate_rules(message: dict[str, Any]) -> None:
         try:
             if action_type == "reply":
                 await _send_message(channel_id=channel_id, content=action_value)
-            elif action_type == "assign_role" and "," in action_value:
-                # Expect action_value to be "guild_id,role_id" or similar
-                guild_id = message.get("guild_id", "")
-                user_id = message.get("author_id", "")  # Need author_id from raw msg
-                if guild_id and user_id:
-                    await _assign_role(guild_id=guild_id, user_id=user_id, role_id=action_value)
+            elif action_type == "assign_role":
+                # "role_id", or "guild_id,role_id" for poll mode, where messages carry no guild
+                rule_guild, _, role_id = action_value.rpartition(",")
+                guild_id = message.get("guild_id") or rule_guild.strip()
+                user_id = message.get("author_id", "")
+                if guild_id and user_id and role_id.strip():
+                    result = await _assign_role(guild_id=guild_id, user_id=user_id, role_id=role_id.strip())
+                    logger.info("Rule '%s': %s", rule.get("name"), result)
+                else:
+                    logger.warning("Rule '%s' skipped: guild, user or role id missing", rule.get("name"))
             elif action_type == "webhook":
                 import httpx
 

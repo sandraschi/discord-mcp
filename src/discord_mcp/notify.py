@@ -160,7 +160,8 @@ async def send_fleet_notification(
             "route_source": route_source,
         }
 
-    allowed, rl_reason = check_send_message(resolved_channel)
+    # Content is embed-only and already truncated by build_notify_embed.
+    allowed, rl_reason = await check_send_message(resolved_channel, "")
     if not allowed:
         return {"success": False, "error": f"Rate limited: {rl_reason}", "channel_id": resolved_channel}
 

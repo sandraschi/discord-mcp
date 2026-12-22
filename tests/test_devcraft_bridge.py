@@ -74,14 +74,17 @@ async def test_sync_repo_channel_routes(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_handle_discord_devcraft_command_todo():
+async def test_handle_discord_devcraft_command_todo(monkeypatch):
+    monkeypatch.setenv("DISCORD_OPERATOR_USER_IDS", "480")
     with (
         patch(
             "discord_mcp.devcraft_bridge.run_devcraft_tool", new=AsyncMock(return_value={"success": True, "data": {}})
         ) as mock_dc,
         patch("discord_mcp.devcraft_bridge.discord_tool", new=AsyncMock(return_value={"success": True})) as mock_send,
     ):
-        res = await handle_discord_devcraft_command("chan_1", "!todo ship discord bridge", author="sandra")
+        res = await handle_discord_devcraft_command(
+            "chan_1", "!todo ship discord bridge", author="sandra", author_id="480"
+        )
 
     assert res is not None
     assert res["command"] == "!todo"

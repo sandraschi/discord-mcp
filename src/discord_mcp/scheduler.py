@@ -6,10 +6,12 @@ import os
 import sqlite3
 import threading
 import time
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
+
+from .rate_limit import check_message_length
 
 logger = logging.getLogger("discord-mcp.scheduler")
 
@@ -83,7 +85,22 @@ def _get_conn() -> sqlite3.Connection:
 # --- CRUD ---
 
 
+def _to_utc(scheduled_at: str) -> str:
+    """Normalize ISO 8601 to UTC 'YYYY-MM-DDTHH:MM:SSZ'. A time without offset is Vienna time."""
+    when = datetime.fromisoformat(scheduled_at.strip())
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=ZoneInfo("Europe/Vienna"))
+    return when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def create_scheduled_message(guild_id: str, channel_id: str, content: str, scheduled_at: str) -> dict:
+    ok, err = check_message_length(content)
+    if not ok:
+        return {"success": False, "error": err}
+    try:
+        scheduled_at = _to_utc(scheduled_at)
+    except ValueError as e:
+        return {"success": False, "error": f"scheduled_at must be ISO 8601: {e}"}
     conn = _get_conn()
     try:
         cur = conn.execute(
@@ -101,6 +118,7 @@ def create_scheduled_message(guild_id: str, channel_id: str, content: str, sched
 
 def list_scheduled_messages(status: str | None = None, limit: int = 50) -> dict:
     conn = _get_conn()
+    conn.row_factory = sqlite3.Row
     try:
         if status:
             rows = conn.execute(
@@ -112,8 +130,7 @@ def list_scheduled_messages(status: str | None = None, limit: int = 50) -> dict:
                 "SELECT * FROM scheduled_messages ORDER BY scheduled_at DESC LIMIT ?",
                 (limit,),
             ).fetchall()
-        col_names = [d[0] for d in conn.description]
-        messages = [dict(zip(col_names, r, strict=False)) for r in rows]
+        messages = [dict(r) for r in rows]
         return {"success": True, "messages": messages, "count": len(messages)}
     except Exception as e:
         return {"success": False, "error": str(e)}
@@ -141,8 +158,16 @@ def cancel_scheduled_message(msg_id: int) -> dict:
 # --- Worker ---
 
 
+def _due_messages(conn: sqlite3.Connection) -> list:
+    """Pending messages whose time has come. Compares in the format _to_utc stores."""
+    return conn.execute(
+        "SELECT * FROM scheduled_messages WHERE status = 'pending' "
+        "AND scheduled_at <= strftime('%Y-%m-%dT%H:%M:%SZ', 'now') ORDER BY scheduled_at, id"
+    ).fetchall()
+
+
 async def _send_scheduled(conn: sqlite3.Connection, row: sqlite3.Row) -> None:
-    """Send one scheduled message via the discord portmanteau."""
+    """Send one scheduled message; a rate-limited one stays pending for the next tick."""
     from .portmanteau import discord_tool
 
     msg_id, channel_id, content = row[0], row[2], row[3]
@@ -153,12 +178,15 @@ async def _send_scheduled(conn: sqlite3.Connection, row: sqlite3.Row) -> None:
             (msg_id,),
         )
         logger.info("Scheduled message %d sent", msg_id)
+    elif out.get("rate_limited"):
+        logger.info("Scheduled message %d rate limited, retrying on the next tick", msg_id)
     else:
         logger.warning("Scheduled message %d failed: %s", msg_id, out.get("error"))
         conn.execute(
             "UPDATE scheduled_messages SET status = 'failed' WHERE id = ?",
             (msg_id,),
         )
+    conn.commit()  # per message: a later error must not lose a 'sent' mark and resend
 
 
 async def _tick_devcraft_automation() -> None:
@@ -194,12 +222,8 @@ def _worker_loop() -> None:
     while not _stop_event.is_set():
         try:
             conn = _get_conn()
-            due = conn.execute(
-                "SELECT * FROM scheduled_messages WHERE status = 'pending' AND scheduled_at <= datetime('now')"
-            ).fetchall()
-            for row in due:
+            for row in _due_messages(conn):
                 loop.run_until_complete(_send_scheduled(conn, row))
-            conn.commit()
             conn.close()
             loop.run_until_complete(_tick_devcraft_automation())
         except Exception as e:

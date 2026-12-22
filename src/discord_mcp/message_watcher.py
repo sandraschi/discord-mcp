@@ -209,6 +209,7 @@ async def _dispatch_inbound(config: dict[str, Any], raw_message: dict[str, Any])
                 channel_id=str(message.get("channel_id") or ""),
                 content=str(message.get("content") or ""),
                 author=str(message.get("author") or "discord"),
+                author_id=str(message.get("author_id") or ""),
             )
         except Exception as exc:
             logger.error("DevCraft command dispatch failed: %s", exc)
@@ -223,15 +224,11 @@ async def _dispatch_inbound(config: dict[str, Any], raw_message: dict[str, Any])
                 "content": message.get("content"),
                 "timestamp": message.get("timestamp"),
             }
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(
-                None,
+            await asyncio.to_thread(
                 ingest_messages,
                 [msg_dict],
-                "",  # guild_name
-                "",  # channel_name
-                message.get("channel_id"),
-                message.get("guild_id"),
+                channel_id=message["channel_id"],
+                guild_id=message["guild_id"],
             )
         except Exception as e:
             logger.error("Auto RAG ingestion failed: %s", e)
@@ -249,6 +246,13 @@ async def _dispatch_reaction_add(raw_event: dict[str, Any]) -> dict[str, Any] | 
     message_id = str(raw_event.get("message_id") or "").strip()
     author = str(user.get("username") or raw_event.get("user_id") or "discord")
     if not emoji_name or not channel_id:
+        return None
+
+    from .devcraft_bridge import is_operator
+
+    # Reactions resolve approvals and write todos/notes, so they need the same trust as commands.
+    if not is_operator(str(raw_event.get("user_id") or user.get("id") or "")):
+        logger.debug("Ignoring reaction %s from non-operator %s", emoji_name, author)
         return None
 
     content = ""
@@ -313,7 +317,11 @@ async def _poll_loop(config: dict[str, Any]) -> None:
                                 "id": m.get("id"),
                                 "channel_id": channel_id,
                                 "guild_id": ch.get("guild_id", ""),
-                                "author": {"username": m.get("author"), "id": m.get("author_id"), "bot": False},
+                                "author": {
+                                    "username": m.get("author"),
+                                    "id": m.get("author_id"),
+                                    "bot": m.get("author_bot", False),
+                                },
                                 "content": m.get("content"),
                                 "timestamp": m.get("timestamp"),
                             }
