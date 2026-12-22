@@ -48,10 +48,14 @@ export default function ScheduledMessages() {
 
   const load = useCallback(() => {
     setLoading(true);
+    setErr(null);
     fetch("/api/v1/scheduled-messages?limit=100")
-      .then((r) => r.json())
-      .then((data: ScheduledListResponse) => setMessages(data.messages ?? []))
-      .catch((e) => setErr(e.message))
+      .then(async (r) => {
+        const data: ScheduledListResponse & { detail?: string } = await r.json();
+        if (!r.ok || !data.success) throw new Error(data.detail || data.error || `HTTP ${r.status}`);
+        setMessages(data.messages ?? []);
+      })
+      .catch((e) => setErr(`Scheduled messages failed to load: ${e.message}`))
       .finally(() => setLoading(false));
   }, []);
 
@@ -131,7 +135,7 @@ export default function ScheduledMessages() {
 
       {loading ? (
         <p className="text-slate-500 text-sm py-4">Loading...</p>
-      ) : messages.length === 0 ? (
+      ) : err ? null : messages.length === 0 ? (
         <div className="rounded-2xl border border-white/10 bg-[#0f0f12]/80 p-8 text-center"><p className="text-slate-500 text-sm">No scheduled messages yet.</p></div>
       ) : (
         <div className="space-y-3">

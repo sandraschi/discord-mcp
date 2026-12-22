@@ -517,6 +517,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ content }),
     }),
+  sendEmbed: (channelId: string, embed: Record<string, unknown>) =>
+    request<SendMessageResponse>(`/api/v1/channels/${channelId}/messages`, {
+      method: "POST",
+      body: JSON.stringify({ embeds: [embed] }),
+    }),
   editMessage: (channelId: string, messageId: string, content: string) =>
     request<OkResponse>(`/api/v1/channels/${channelId}/messages/${messageId}`, {
       method: "PATCH",

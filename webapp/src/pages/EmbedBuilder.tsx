@@ -32,6 +32,30 @@ const COLOR_PRESETS = [
   { label: "Custom", value: "" },
 ];
 
+/** Form state -> Discord embed object. Returns null when there is nothing to show. */
+function toDiscordEmbed(e: Embed, color: string): Record<string, unknown> | null {
+  const fields = e.fields
+    .map((f) => ({ name: f.name.trim(), value: f.value.trim(), inline: f.inline }))
+    .filter((f) => f.name && f.value);
+  const out: Record<string, unknown> = {};
+  if (e.title.trim()) out.title = e.title.trim();
+  if (e.description.trim()) out.description = e.description.trim();
+  if (e.author_name.trim()) {
+    out.author = {
+      name: e.author_name.trim(),
+      ...(e.author_url.trim() && { url: e.author_url.trim() }),
+      ...(e.author_icon.trim() && { icon_url: e.author_icon.trim() }),
+    };
+  }
+  if (e.thumbnail.trim()) out.thumbnail = { url: e.thumbnail.trim() };
+  if (e.image.trim()) out.image = { url: e.image.trim() };
+  if (e.footer.trim()) out.footer = { text: e.footer.trim() };
+  if (fields.length > 0) out.fields = fields;
+  if (Object.keys(out).length === 0) return null;
+  out.color = Number.parseInt(color.slice(1), 16);
+  return out;
+}
+
 export default function EmbedBuilder() {
   const {
     guilds,
@@ -69,10 +93,12 @@ export default function EmbedBuilder() {
 
   const handleSend = async () => {
     if (!selectedChannelId) { setErr("Select a channel"); return; }
+    if (embed.fields.some((f) => !f.name.trim() !== !f.value.trim())) { setErr("Each field needs both a name and a value"); return; }
+    const payload = toDiscordEmbed(embed, effectiveColor);
+    if (!payload) { setErr("The embed is empty"); return; }
     setSending(true); setErr(null); setSuccess(false);
     try {
-      const content = embed.title ? `**${embed.title}**` : "";
-      await api.sendMessage(selectedChannelId, content || "(embed sent)");
+      await api.sendEmbed(selectedChannelId, payload);
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
     } catch (e) {
