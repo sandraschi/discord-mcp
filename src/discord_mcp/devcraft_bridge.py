@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import shutil
+import time
 from pathlib import Path
 from typing import Any
 
@@ -178,7 +179,9 @@ async def sync_repo_channel_routes(
         ch_id = str(ch.get("id", ""))
         if not raw_name or not ch_id:
             continue
-        repo_match = repo_names.get(raw_name) or repo_names.get(f"{raw_name}-mcp")
+        short = raw_name.removeprefix("fleet-")
+        candidates = (raw_name, f"{raw_name}-mcp", short, f"{short}-mcp")
+        repo_match = next((repo_names[c] for c in candidates if c in repo_names), None)
         if repo_match:
             route_key = f"repo:{repo_match.lower()}"
             target_db.upsert_notify_route(route_key, ch_id, label=f"#{raw_name}")
@@ -213,17 +216,8 @@ async def post_remote_approval(
             # No card, no pending record: the caller can retry without leaving duplicates.
             return {"success": False, "posted": False, "error": res.get("error", "Discord post failed")}
         message_id = str(res.get("message_id", ""))
-        # Best-effort add reaction buttons for 1-tap mobile response
-        token = _resolve_discord_token()
-        if token and message_id:
-            headers = _auth_headers(token)
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                for emoji in ("%E2%9C%85", "%E2%9D%8C"):
-                    await client.put(
-                        f"{DISCORD_API}/channels/{resolved_ch}/messages/{message_id}/reactions/{emoji}/@me",
-                        headers=headers,
-                    )
 
+    # Record first: a card that is live on Discord must be resolvable whatever happens next.
     record = target_db.create_approval(
         title=title,
         action=action,
@@ -231,6 +225,19 @@ async def post_remote_approval(
         channel_id=resolved_ch or "",
         message_id=message_id,
     )
+
+    # Best-effort add reaction buttons for 1-tap mobile response
+    token = _resolve_discord_token()
+    if token and message_id:
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                for emoji in ("%E2%9C%85", "%E2%9D%8C"):
+                    await client.put(
+                        f"{DISCORD_API}/channels/{resolved_ch}/messages/{message_id}/reactions/{emoji}/@me",
+                        headers=_auth_headers(token),
+                    )
+        except httpx.HTTPError as exc:
+            logger.warning("Could not add reaction buttons to approval %s: %s", message_id, exc)
     # posted=False: no approvals channel is configured, so the card exists only in the webapp.
     return {"success": True, "posted": bool(message_id), "approval": record, "route_source": route_src}
 
@@ -296,6 +303,11 @@ async def handle_discord_devcraft_command(
     return {"command": cmd, "arg": arg, "reply": reply_text}
 
 
+# A poll waits out the send limits for up to this long; the rest waits for the next poll.
+_CI_RETRY_SECONDS = 5.0
+_CI_RETRY_BUDGET_SECONDS = 60.0
+
+
 async def poll_ci_failures_once(
     *,
     dry_run: bool = False,
@@ -315,24 +327,42 @@ async def poll_ci_failures_once(
         if isinstance(raw_list, list):
             failures = [item for item in raw_list if isinstance(item, dict)]
 
-    dispatched: list[dict[str, Any]] = []
-    for item in failures[:15]:
+    def identify(item: dict[str, Any]) -> tuple[str, str]:
         repo = str(item.get("repo") or item.get("repository") or item.get("name") or "").strip()
         workflow = str(item.get("workflow") or item.get("workflow_name") or "CI").strip()
+        return repo, workflow
+
+    def already_announced(item: dict[str, Any]) -> bool:
+        repo, workflow = identify(item)
+        return bool((db or store).get_notify_thread(f"ci:{repo or workflow}"))
+
+    failures.sort(key=already_announced)  # new failures first, in case the time budget runs out
+    deadline = time.monotonic() + _CI_RETRY_BUDGET_SECONDS
+    results: list[dict[str, Any]] = []
+    for item in failures[:15]:
+        repo, workflow = identify(item)
         url = str(item.get("url") or item.get("html_url") or "").strip()
         branch = str(item.get("branch") or item.get("head_branch") or "main").strip()
         title = f"CI Failure: {repo or 'fleet'} ({workflow})"
         body = f"Branch `{branch}` failed." + (f"\n{url}" if url else "")
-        out = await send_fleet_notification(
-            title=title,
-            body=body,
-            severity="error",
-            topic="ci",
-            repo=repo,
-            dedupe_key=f"ci:{repo or workflow}",
-            dry_run=dry_run,
-            db=db,
-        )
-        dispatched.append({"repo": repo, "workflow": workflow, "result": out})
+        while True:
+            try:
+                out = await send_fleet_notification(
+                    title=title,
+                    body=body,
+                    severity="error",
+                    topic="ci",
+                    repo=repo,
+                    dedupe_key=f"ci:{repo or workflow}",
+                    dry_run=dry_run,
+                    db=db,
+                )
+            except httpx.HTTPError as exc:
+                out = {"success": False, "error": f"Discord request failed: {exc}"}
+            if not out.get("rate_limited") or time.monotonic() >= deadline:
+                break
+            await asyncio.sleep(_CI_RETRY_SECONDS)
+        results.append({"repo": repo, "workflow": workflow, "result": out})
 
-    return {"success": True, "failures_found": len(failures), "dispatched": len(dispatched), "results": dispatched}
+    delivered = sum(1 for r in results if r["result"].get("success"))
+    return {"success": True, "failures_found": len(failures), "dispatched": delivered, "results": results}

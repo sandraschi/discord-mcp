@@ -12,6 +12,7 @@
 
 | Variable | Default | Description |
 |----------|---------|-------------|
+| `DISCORD_OPERATOR_USER_IDS` | - | Comma-separated user IDs allowed to run `!todo`, `!claim`, `!release` and to act by reaction (approvals, todos, notes). Unset = nobody |
 | `DISCORD_COMMS_AUTOSTART` | — | `1` to start watcher on server boot |
 | `DISCORD_COMMS_CHANNELS` | — | Comma-separated channel IDs to watch |
 | `DISCORD_COMMS_WEBHOOK_URL` | — | robofang/fleet-agent URL (e.g. `http://127.0.0.1:10956/api/alerts`) |

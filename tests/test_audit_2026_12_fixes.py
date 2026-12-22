@@ -1,4 +1,4 @@
-"""Regression tests for the 2026-12-22 audit. Each one failed before its fix."""
+"""Regression tests for the 2026-12-22 audit and the review of its fixes."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, patch
 import httpx
 import pytest
 
-from discord_mcp import message_watcher, notify, rules, scheduler
+from discord_mcp import devcraft_bridge, message_watcher, notify, rules, scheduler
 from discord_mcp.devcraft_bridge import handle_discord_devcraft_command, post_remote_approval
 from discord_mcp.portmanteau import _serialize_message, discord_tool
 from discord_mcp.storage import DiscordStore
@@ -296,3 +296,100 @@ def test_send_embed(client, mock_discord):
 def test_send_nothing_is_refused(client, mock_discord):
     assert client.post("/api/v1/channels/c1/messages", json={"content": " "}).status_code == 422
     mock_discord.assert_not_awaited()
+
+
+# --- found by the review of the fixes ---
+
+
+async def test_failed_digest_is_retried_not_marked_done(monkeypatch):
+    now = datetime.now(scheduler.ZoneInfo("Europe/Vienna"))
+    cfg = {**scheduler._automation_cfg, "digest_enabled": True, "digest_hour": now.hour, "last_digest_date": ""}
+    monkeypatch.setattr(scheduler, "_automation_cfg", cfg)
+    post = AsyncMock(side_effect=[{"success": False, "error": "Rate limited"}, {"success": True}])
+    with patch("discord_mcp.devcraft_bridge.post_morning_digest", new=post):
+        await scheduler._tick_devcraft_automation()
+        assert cfg["last_digest_date"] == ""
+        await scheduler._tick_devcraft_automation()  # too soon after the failure
+        assert post.await_count == 1
+        cfg["last_digest_try_ts"] = 0.0
+        await scheduler._tick_devcraft_automation()
+    assert post.await_count == 2
+    assert cfg["last_digest_date"] == now.strftime("%Y-%m-%d")
+
+
+def _ci_failures(*repos):
+    return AsyncMock(return_value={"success": True, "data": [{"repo": r} for r in repos]})
+
+
+async def test_ci_poll_waits_out_the_rate_limit(tmp_path, monkeypatch):
+    monkeypatch.setattr(devcraft_bridge, "_CI_RETRY_SECONDS", 0)
+    limited = {"success": False, "rate_limited": True, "error": "Rate limited"}
+    send = AsyncMock(side_effect=[{"success": True}, limited, limited, {"success": True}])
+    monkeypatch.setattr(devcraft_bridge, "run_devcraft_tool", _ci_failures("a", "b"))
+    monkeypatch.setattr(devcraft_bridge, "send_fleet_notification", send)
+    out = await devcraft_bridge.poll_ci_failures_once(db=DiscordStore(tmp_path / "t.db"))
+    assert out["dispatched"] == 2
+
+
+async def test_ci_poll_counts_only_delivered_and_puts_new_failures_first(tmp_path, monkeypatch):
+    monkeypatch.setattr(devcraft_bridge, "_CI_RETRY_BUDGET_SECONDS", 0)
+    db = DiscordStore(tmp_path / "t.db")
+    db.upsert_notify_thread("ci:a", "c1", "t1", "m1", title="old")
+    limited = {"success": False, "rate_limited": True, "error": "Rate limited"}
+    send = AsyncMock(side_effect=[{"success": True}, limited])
+    monkeypatch.setattr(devcraft_bridge, "run_devcraft_tool", _ci_failures("a", "b"))
+    monkeypatch.setattr(devcraft_bridge, "send_fleet_notification", send)
+    out = await devcraft_bridge.poll_ci_failures_once(db=db)
+    assert out["dispatched"] == 1
+    assert [r["repo"] for r in out["results"]] == ["b", "a"]
+
+
+async def test_approval_is_recorded_even_if_reactions_fail(tmp_path, monkeypatch):
+    monkeypatch.setenv("DISCORD_TOKEN", "t")
+    db = DiscordStore(tmp_path / "t.db")
+    sent = AsyncMock(return_value={"success": True, "message_id": "m1"})
+    with (
+        patch.object(devcraft_bridge, "send_fleet_notification", new=sent),
+        patch.object(httpx.AsyncClient, "put", new=AsyncMock(side_effect=httpx.ReadTimeout("slow"))),
+    ):
+        out = await post_remote_approval(title="t", action="a", channel_id="c1", db=db)
+    assert out["success"] is True
+    assert [a["message_id"] for a in db.list_approvals(status="pending")] == ["m1"]
+
+
+@pytest.mark.parametrize("content", ["", "   "])
+def test_empty_schedule_is_refused(sched_db, content):
+    assert scheduler.create_scheduled_message("g", "c", content, "2026-07-01T10:00:00Z")["success"] is False
+
+
+def test_out_of_range_schedule_is_refused(sched_db):
+    assert scheduler.create_scheduled_message("g", "c", "x", "0001-01-01T00:00")["success"] is False
+
+
+async def test_cancelled_message_is_not_sent(sched_db, mock_discord):
+    created = scheduler.create_scheduled_message("g", "c", "x", _iso(timedelta(minutes=-1)))
+    conn = scheduler._get_conn()
+    try:
+        row = scheduler._due_messages(conn)[0]
+        scheduler.cancel_scheduled_message(created["id"])
+        with patch("discord_mcp.portmanteau.discord_tool", new=AsyncMock()) as send:
+            await scheduler._send_scheduled(conn, row)
+        send.assert_not_awaited()
+    finally:
+        conn.close()
+    assert scheduler.list_scheduled_messages()["messages"][0]["status"] == "cancelled"
+
+
+async def test_repo_sync_matches_prefixed_channels(tmp_path):
+    for name in ("calibre-mcp", "devcraft"):
+        (tmp_path / "repos" / name).mkdir(parents=True)
+    channels = [
+        {"id": "1", "name": "fleet-calibre", "type": 0},
+        {"id": "2", "name": "devcraft", "type": 0},
+        {"id": "3", "name": "fleet-nothing", "type": 0},
+    ]
+    db = DiscordStore(tmp_path / "t.db")
+    listing = AsyncMock(return_value={"success": True, "channels": channels})
+    with patch.object(devcraft_bridge, "discord_tool", new=listing):
+        out = await devcraft_bridge.sync_repo_channel_routes("g", repos_root=tmp_path / "repos", db=db)
+    assert {m["repo"]: m["channel_id"] for m in out["matched"]} == {"calibre-mcp": "1", "devcraft": "2"}

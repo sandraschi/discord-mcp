@@ -19,6 +19,8 @@ _DB_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "scheduler.s
 _worker_thread: threading.Thread | None = None
 _stop_event = threading.Event()
 
+_DIGEST_RETRY_SECONDS = 120.0  # a failed digest is tried again within its hour
+
 _automation_lock = threading.Lock()
 _automation_cfg: dict[str, Any] = {
     "digest_enabled": os.getenv("DISCORD_DEVCRAFT_DIGEST_ENABLED", "0").strip().lower() in ("1", "true", "yes"),
@@ -27,6 +29,7 @@ _automation_cfg: dict[str, Any] = {
     "ci_watch_enabled": os.getenv("DISCORD_DEVCRAFT_CI_WATCH", "0").strip().lower() in ("1", "true", "yes"),
     "ci_interval_minutes": max(5, int(os.getenv("DISCORD_DEVCRAFT_CI_INTERVAL_MIN", "15") or "15")),
     "last_digest_date": "",
+    "last_digest_try_ts": 0.0,
     "last_ci_poll_ts": 0.0,
 }
 
@@ -94,13 +97,15 @@ def _to_utc(scheduled_at: str) -> str:
 
 
 def create_scheduled_message(guild_id: str, channel_id: str, content: str, scheduled_at: str) -> dict:
+    if not content.strip():
+        return {"success": False, "error": "content cannot be empty"}
     ok, err = check_message_length(content)
     if not ok:
         return {"success": False, "error": err}
     try:
         scheduled_at = _to_utc(scheduled_at)
-    except ValueError as e:
-        return {"success": False, "error": f"scheduled_at must be ISO 8601: {e}"}
+    except (ValueError, OverflowError) as e:
+        return {"success": False, "error": f"scheduled_at must be a valid ISO 8601 time: {e}"}
     conn = _get_conn()
     try:
         cur = conn.execute(
@@ -171,6 +176,9 @@ async def _send_scheduled(conn: sqlite3.Connection, row: sqlite3.Row) -> None:
     from .portmanteau import discord_tool
 
     msg_id, channel_id, content = row[0], row[2], row[3]
+    current = conn.execute("SELECT status FROM scheduled_messages WHERE id = ?", (msg_id,)).fetchone()
+    if not current or current[0] != "pending":  # cancelled while earlier messages were being sent
+        return
     out = await discord_tool(ctx=None, operation="send_message", channel_id=channel_id, content=content)
     if out.get("success"):
         conn.execute(
@@ -195,13 +203,17 @@ async def _tick_devcraft_automation() -> None:
     if cfg["digest_enabled"]:
         now_vienna = datetime.now(ZoneInfo("Europe/Vienna"))
         today_str = now_vienna.strftime("%Y-%m-%d")
-        if now_vienna.hour == cfg["digest_hour"] and cfg["last_digest_date"] != today_str:
+        due = now_vienna.hour == cfg["digest_hour"] and cfg["last_digest_date"] != today_str
+        if due and time.time() - float(cfg["last_digest_try_ts"]) >= _DIGEST_RETRY_SECONDS:
             from .devcraft_bridge import post_morning_digest
 
-            res = await post_morning_digest(channel_id=cfg["digest_channel_id"])
             with _automation_lock:
-                _automation_cfg["last_digest_date"] = today_str
-            logger.info("Scheduled DevCraft morning digest result: success=%s", res.get("success"))
+                _automation_cfg["last_digest_try_ts"] = time.time()
+            res = await post_morning_digest(channel_id=cfg["digest_channel_id"])
+            if res.get("success"):
+                with _automation_lock:
+                    _automation_cfg["last_digest_date"] = today_str
+            logger.info("Morning digest: success=%s error=%s", res.get("success"), res.get("error"))
 
     if cfg["ci_watch_enabled"]:
         now_ts = time.time()
@@ -222,9 +234,11 @@ def _worker_loop() -> None:
     while not _stop_event.is_set():
         try:
             conn = _get_conn()
-            for row in _due_messages(conn):
-                loop.run_until_complete(_send_scheduled(conn, row))
-            conn.close()
+            try:
+                for row in _due_messages(conn):
+                    loop.run_until_complete(_send_scheduled(conn, row))
+            finally:
+                conn.close()
             loop.run_until_complete(_tick_devcraft_automation())
         except Exception as e:
             logger.error("Scheduler worker error: %s", e)

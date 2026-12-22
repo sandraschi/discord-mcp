@@ -224,12 +224,14 @@ async def _dispatch_inbound(config: dict[str, Any], raw_message: dict[str, Any])
                 "content": message.get("content"),
                 "timestamp": message.get("timestamp"),
             }
-            await asyncio.to_thread(
+            res = await asyncio.to_thread(
                 ingest_messages,
                 [msg_dict],
                 channel_id=message["channel_id"],
                 guild_id=message["guild_id"],
             )
+            if not res.get("success"):
+                logger.error("Auto RAG ingestion failed: %s", res.get("error"))
         except Exception as e:
             logger.error("Auto RAG ingestion failed: %s", e)
 
@@ -326,7 +328,7 @@ async def _poll_loop(config: dict[str, Any]) -> None:
                                 "timestamp": m.get("timestamp"),
                             }
                             await _dispatch_inbound(config, synthetic)
-                known[key] = ids
+                known[key] |= ids  # keep old ids: a deleted message must not make an older one look new
             except Exception as exc:
                 logger.warning("Poll failed for channel %s: %s", channel_id, exc)
         await asyncio.sleep(interval_s)
@@ -455,6 +457,9 @@ def start_message_watcher(
     chans = channels or []
     if not chans:
         return {"running": False, "error": "At least one channel_id required in channels list"}
+
+    if not os.getenv("DISCORD_OPERATOR_USER_IDS", "").strip():
+        logger.warning("DISCORD_OPERATOR_USER_IDS is not set: chat commands and reaction approvals are refused")
 
     _watcher_config = {
         "mode": mode,

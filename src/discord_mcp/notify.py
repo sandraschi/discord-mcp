@@ -163,7 +163,12 @@ async def send_fleet_notification(
     # Content is embed-only and already truncated by build_notify_embed.
     allowed, rl_reason = await check_send_message(resolved_channel, "")
     if not allowed:
-        return {"success": False, "error": f"Rate limited: {rl_reason}", "channel_id": resolved_channel}
+        return {
+            "success": False,
+            "error": f"Rate limited: {rl_reason}",
+            "rate_limited": True,
+            "channel_id": resolved_channel,
+        }
 
     headers = _auth_headers(token)
     existing_thread = target_db.get_notify_thread(dedupe_key) if dedupe_key else None
