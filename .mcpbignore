@@ -29,3 +29,10 @@ scripts/
 data/
 *.bak
 *.bak.*
+
+# Pack build tooling -- not runtime code
+pack.ps1
+verify_pack.py
+*.bak-*
+*.orig
+*.rej

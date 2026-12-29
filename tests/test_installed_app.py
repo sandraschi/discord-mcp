@@ -131,3 +131,18 @@ def test_no_page_calls_the_backend_with_a_relative_address():
         if re.search(r"fetch\(\s*[`'\"]/api/", line)
     ]
     assert bad == []
+
+
+def test_clients_see_the_real_version():
+    from discord_mcp import __version__
+
+    assert server.mcp.version == __version__
+
+
+def test_example_prompts_use_real_tools_and_operations():
+    source = (ROOT / "src/discord_mcp/portmanteau.py").read_text(encoding="utf-8")
+    known = set(re.findall(r'op_lower == "(\w+)"', source))
+    examples = json.loads((ROOT / "assets/prompts/examples.json").read_text(encoding="utf-8"))
+    assert {e["tool"] for e in examples} == {"discord_tool"}
+    used = {e["input"]["operation"] for e in examples}
+    assert used <= known, used - known

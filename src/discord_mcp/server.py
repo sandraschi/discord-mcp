@@ -74,6 +74,7 @@ from fastmcp.server.providers.skills import SkillsDirectoryProvider
 from pydantic import BaseModel
 from pydantic import Field as PydanticField
 
+from . import __version__
 from .activity_log import ActivityLog, create_log_router
 from .agentic import _runs, discord_agentic_workflow, execute_run_loop
 from .message_watcher import (
@@ -266,6 +267,7 @@ async def discord_help(
 
 mcp = FastMCP(
     name="discord-mcp",
+    version=__version__,
     instructions=_MCP_INSTRUCTIONS,
     sampling_handler=sampling_handler,
     sampling_handler_behavior="fallback" if _USE_CLIENT_SAMPLING else "always",
@@ -686,7 +688,6 @@ async def api_intents():
 @app.get("/health")
 @app.get("/api/health")
 async def root_health():
-    from . import __version__
 
     uptime = int((datetime.now(UTC) - _STARTED).total_seconds())
     return {
@@ -704,7 +705,6 @@ async def root_health():
 
 @app.get("/api/v1/health")
 async def health():
-    from . import __version__
 
     uptime = int((datetime.now(UTC) - _STARTED).total_seconds())
     return {
@@ -758,7 +758,6 @@ async def _prompt_descriptions() -> dict[str, str]:
 @app.get("/api/v1/diagnostics")
 async def api_diagnostics():
     """Structured runtime diagnostics for native/CUA smoke checks."""
-    from . import __version__
 
     uptime = int((datetime.now(UTC) - _STARTED).total_seconds())
     return {
@@ -777,7 +776,6 @@ async def api_diagnostics():
 
 @app.get("/api/v1/meta")
 async def meta():
-    from . import __version__
 
     return {
         "service": "discord-mcp",
