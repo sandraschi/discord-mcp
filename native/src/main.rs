@@ -6,16 +6,26 @@ use tauri::{Emitter, Manager};
 
 fn main() {
     tauri::Builder::default()
+        // Must be the first plugin. A second start would stop the first window's backend.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_process::init())
         .manage(BackendProcess(std::sync::Mutex::new(None)))
         .setup(|app| {
             let handle = app.handle().clone();
-            if let Err(e) = spawn_backend(handle.clone(), app.state::<BackendProcess>().inner()) {
-                eprintln!("Backend error: {e}");
-                let _ = handle.emit("backend-status", format!("error: {e}"));
-            }
+            // Not on this thread: waiting for a busy port would keep the window from opening.
+            tauri::async_runtime::spawn_blocking(move || {
+                if let Err(e) = spawn_backend(handle.clone(), handle.state::<BackendProcess>().inner()) {
+                    eprintln!("Backend error: {e}");
+                    let _ = handle.emit("backend-status", format!("error: {e}"));
+                }
+            });
             #[cfg(debug_assertions)]
             if let Some(window) = app.get_webview_window("main") {
                 window.open_devtools();
