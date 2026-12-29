@@ -1,6 +1,6 @@
 [project]
 name = "discord-mcp"
-version = "0.3.0"
+version = "0.4.0"
 description = "FastMCP 3.2 Discord MCP server with sampling, agentic workflow, and SOTA webapp"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -48,7 +48,7 @@ ignore = ["S101", "B008", "S106", "RUF012", "S603", "S607", "S324", "E402", "E50
 "tests/**/*" = ["T20"]
 "scripts/**/*" = ["T20"]
 "mcpb/verify_pack.py" = ["T20"]
-"scripts/cua-smoke.py" = ["S110", "S310"]
+"scripts/cua-smoke.py" = ["S110", "S112", "S310", "RUF100"]
 
 [tool.ruff.format]
 quote-style = "double"

@@ -1,4 +1,4 @@
-﻿import sys, os
+import sys, os
 site_pkgs = os.path.abspath('.venv/Lib/site-packages')
 if site_pkgs not in sys.path:
     sys.path.insert(0, site_pkgs)
@@ -17,9 +17,7 @@ a = Analysis(
     binaries=[],
     
     datas=datas,
-    hiddenimports=['uvicorn.logging',
-    "_strptime",
-],
+    hiddenimports=['uvicorn.logging', '_strptime', '_datetime', 'joserfc', 'joserfc.jwk', 'joserfc.jwt'],
 hookspath=[],
     
     hooksconfig={},
@@ -28,6 +26,8 @@ hookspath=[],
     noarchive=True,
     optimize=0,
 )
+# The package folder is copied whole: keep local backups and bytecode out of the installer.
+a.datas = [d for d in a.datas if '.bak' not in d[0] and '__pycache__' not in d[0]]
 pyz = PYZ(a.pure)
 
 exe = EXE(

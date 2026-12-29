@@ -8,6 +8,10 @@ New-Item -ItemType Directory -Force -Path $ResourceDir, $DevDir | Out-Null
 
 Write-Host "=== ${RepoName} Tauri Release Build ===" -ForegroundColor Cyan
 
+$bunExe = Join-Path $env:USERPROFILE ".bun\bin\bun.exe"
+if (-not (Test-Path $bunExe)) { $bunExe = (Get-Command bun -ErrorAction SilentlyContinue).Source }
+if (-not $bunExe) { throw "bun not found - install from https://bun.sh" }
+
 # Step 1: TypeScript lint gate + frontend build
 $frontendDirs = @("web_sota", "webapp/frontend", "webapp")
 foreach ($dir in $frontendDirs) {
@@ -15,18 +19,17 @@ foreach ($dir in $frontendDirs) {
     if (Test-Path "$frontend\package.json") {
         Write-Host "-> [1/4] Building frontend ($dir)..." -ForegroundColor Yellow
         Push-Location $frontend
-        npm install --silent 2>$null
+        & $bunExe install --frozen-lockfile
+        if ($LASTEXITCODE -ne 0) { throw "bun install failed" }
 
         Write-Host "  tsc --noEmit..." -ForegroundColor Gray
-        $tscOut = npx tsc --noEmit 2>&1
-        $tscExit = $LASTEXITCODE
-        if ($tscExit -ne 0) {
+        & $bunExe x tsc --noEmit
+        if ($LASTEXITCODE -ne 0) {
             Write-Host "  TypeScript compilation FAILED - fix errors before building NSIS" -ForegroundColor Red
-            Write-Host $tscOut
             throw "TypeScript compilation failed - fix all errors before building NSIS installer"
         }
 
-        npm run build
+        & $bunExe run build
         if ($LASTEXITCODE -ne 0) { throw "Frontend build failed" }
         Pop-Location
         break
@@ -91,15 +94,41 @@ if (Test-Path $envExample) {
 } else {
     Write-Host "  WARNING: .env.example not found at repo root" -ForegroundColor DarkYellow
 }
-Write-Host "  Smoke-testing frozen binary..." -ForegroundColor Yellow
-$testProc = Start-Process -FilePath $src -NoNewWindow -PassThru -RedirectStandardError "$Root\dist\pyi-crash.log"
-Start-Sleep -Seconds 5
-if ($testProc.HasExited) {
-    $crash = Get-Content "$Root\dist\pyi-crash.log" -Raw
-    throw "Frozen binary crashed on launch (exit $($testProc.ExitCode)):`n$crash"
+# Free port, a real HTTP 200, and taskkill /T because a onefile exe is two processes.
+# A scratch LOCALAPPDATA keeps the test out of this PC's own app data and bot token.
+Write-Host "  Smoke-testing frozen binary (HTTP)..." -ForegroundColor Yellow
+$probe = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+$probe.Start(); $testPort = $probe.LocalEndpoint.Port; $probe.Stop()
+$saved = @{}
+$smokeData = Join-Path $Root "dist\smoke-appdata"
+Remove-Item $smokeData -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force -Path $smokeData | Out-Null
+foreach ($n in "MCP_PORT", "LOCALAPPDATA", "DISCORD_TOKEN", "DISCORD_BOT_TOKEN", "SECRETS_MCP_DISCORD_TOKEN") { $saved[$n] = [Environment]::GetEnvironmentVariable($n) }
+try {
+    $env:MCP_PORT = "$testPort"
+    $env:LOCALAPPDATA = $smokeData
+    $env:DISCORD_TOKEN = $null; $env:DISCORD_BOT_TOKEN = $null; $env:SECRETS_MCP_DISCORD_TOKEN = $null
+    $testProc = Start-Process -FilePath $src -NoNewWindow -PassThru -RedirectStandardError "$Root\dist\pyi-crash.log" -RedirectStandardOutput "$Root\dist\pyi-out.log"
+    $healthy = $false
+    for ($i = 0; $i -lt 180 -and -not $testProc.HasExited; $i++) {
+        Start-Sleep -Milliseconds 500
+        try {
+            $r = Invoke-RestMethod "http://127.0.0.1:$testPort/api/v1/health" -TimeoutSec 5
+            if ($r.status -eq "ok" -and $r.port -eq $testPort) { $healthy = $true; break }
+        } catch { }
+    }
+    if (-not $testProc.HasExited) { cmd.exe /c "taskkill /F /T /PID $($testProc.Id) >nul 2>&1" }
+    if (-not $healthy) {
+        throw "Frozen binary did not answer /api/v1/health on port $testPort`:`n$(Get-Content "$Root\dist\pyi-crash.log" -Raw)"
+    }
+    if (-not (Test-Path "$smokeData\ai.fleet.discord-mcp")) { throw "Frozen binary did not create its data folder" }
+    Write-Host "  Smoke-testing frozen binary (stdio)..." -ForegroundColor Yellow
+    & "$Root\.venv\Scripts\python.exe" "$Root\scripts\smoke_stdio.py" $src --mode stdio
+    if ($LASTEXITCODE -ne 0) { throw "Frozen binary failed the stdio MCP handshake" }
+} finally {
+    foreach ($n in $saved.Keys) { [Environment]::SetEnvironmentVariable($n, $saved[$n]) }
 }
-$testProc.Kill(); $testProc.Dispose()
-Remove-Item "$Root\dist\pyi-crash.log" -Force -ErrorAction SilentlyContinue
+Remove-Item "$Root\dist\pyi-crash.log", "$Root\dist\pyi-out.log", $smokeData -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host "  Frozen binary smoke test PASSED" -ForegroundColor Green
 Copy-Item $src "$ResourceDir\${RepoName}-backend.exe" -Force
 Copy-Item $src "$DevDir\${RepoName}-backend-$Triple.exe" -Force
@@ -108,7 +137,7 @@ Copy-Item $src "$DevDir\${RepoName}-backend-$Triple.exe" -Force
 Write-Host "-> [4/4] Tauri NSIS bundle..." -ForegroundColor Yellow
 Push-Location $PSScriptRoot
 $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
-npx @tauri-apps/cli build --bundles nsis
+& $bunExe x @tauri-apps/cli@2 build --bundles nsis
 if ($LASTEXITCODE -ne 0) { throw "Tauri build failed with exit code $LASTEXITCODE" }
 Pop-Location
 
@@ -116,10 +145,15 @@ Pop-Location
 $distDir = Join-Path $Root "dist"
 New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 $nsisDir = "$PSScriptRoot\target\release\bundle\nsis"
-if (Test-Path $nsisDir) { Copy-Item "$nsisDir\*-setup.exe" "$distDir\" -Force }
+$shellExe = "$PSScriptRoot\target\release\$RepoName-native.exe"
+if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($shellExe)).Contains("VCRUNTIME140.dll")) {
+    throw "$shellExe needs VCRUNTIME140.dll and would not start on a clean PC (see .cargo/config.toml)"
+}
+$version = (Get-Content "$PSScriptRoot\tauri.conf.json" -Raw | ConvertFrom-Json).version
+Copy-Item "$nsisDir\Discord MCP_${version}_x64-setup.exe" "$distDir\${RepoName}-${version}-setup.exe" -Force
 $strayExe = "$PSScriptRoot\target\release\discord-mcp-backend.exe"
 if (Test-Path $strayExe) { Remove-Item $strayExe -Force; Write-Host "  Cleaned stray: $strayExe" -ForegroundColor DarkGray }
 
 Write-Host "=== Build complete ===" -ForegroundColor Green
-Write-Host "Ship: $nsisDir\*.exe"
+Write-Host "Ship: $distDir\${RepoName}-${version}-setup.exe"
 
