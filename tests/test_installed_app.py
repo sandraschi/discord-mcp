@@ -146,3 +146,12 @@ def test_example_prompts_use_real_tools_and_operations():
     assert {e["tool"] for e in examples} == {"discord_tool"}
     used = {e["input"]["operation"] for e in examples}
     assert used <= known, used - known
+
+
+def test_request_log_counts_page_requests():
+    client = TestClient(server.app)
+    before = client.get("/api/v1/request-log").json()["count"]
+    client.get("/api/v1/health")
+    after = client.get("/api/v1/request-log").json()
+    assert after["count"] == before + 1
+    assert after["requests"][-1]["path"] == "/api/v1/health"
