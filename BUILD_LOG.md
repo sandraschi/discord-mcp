@@ -39,3 +39,18 @@ start.bat); CUA NSIS smoke (`just cua-nsis-test`); version alignment.
   (torch/scipy/sklearn/transformers/tokenizers pruned via uv sync.)
 - Staged to `dist/` by the pipeline; Tauri link repointed via sync
   (69/69 valid, README refreshed). No failures, no regressions.
+
+## 2026-12-29 - v0.4.0, published
+
+- Published from tag v0.4.0 (69e6b4f). The packages were built from 8cf9e76; the one commit between them changes only
+  README.md and docs/DEVELOPMENT.md.
+- `discord-mcp-0.4.0-setup.exe` 130,793,966 B, sha256 050d8780...; `discord-mcp-0.4.0.mcpb` 230,671 B, sha256 0dacbbce....
+- Windows Sandbox: update from the 0.1.0-named installer, start, close, crash, restart, uninstall, 31 pages: 13/13 phases.
+  The bundle answered over stdio from a clean unpack without the repo venv.
+- Earlier runs that failed, with their causes:
+  - bundle pack stopped at `.bak` files in `mcpb/`;
+  - no `/api/v1/request-log`, which the smoke test needs to recognise the current backend;
+  - bridge text "Online" was below the fold in the small sandbox window, now "Backend online" in the top bar;
+  - one build stopped on purpose after a review found webhook tokens in the new app log.
+- Not covered: a real bot token inside the installed app, and Claude Desktop itself opening the bundle.
+- The pack script also makes `discord-mcp.mcpb` and `install.ps1`. Not attached: `install.ps1` was not tested.
