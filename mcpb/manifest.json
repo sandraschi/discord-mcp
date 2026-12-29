@@ -1,24 +1,82 @@
 {
   "manifest_version": "0.2",
   "name": "discord-mcp",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "FastMCP 3.2 Discord MCP server with sampling, agentic workflow, and SOTA webapp",
-  "author": { "name": "sandraschi" },
+  "author": {
+    "name": "sandraschi"
+  },
   "server": {
     "type": "python",
     "entry_point": "src/discord_mcp/server.py",
     "mcp_config": {
       "command": "uv",
-      "args": ["run", "--directory", "${__dirname}", "python", "-m", "discord_mcp", "--mode", "stdio"],
+      "args": [
+        "run",
+        "--directory",
+        "${__dirname}",
+        "python",
+        "-m",
+        "discord_mcp",
+        "--mode",
+        "stdio"
+      ],
       "env": {
         "PYTHONPATH": "${__dirname}/src",
-        "PYTHONUNBUFFERED": "1"
+        "PYTHONUNBUFFERED": "1",
+        "DISCORD_TOKEN": "${user_config.discord_token}"
       }
     }
   },
   "tools": [
-    { "name": "discord", "description": "Unified Discord portmanteau - messaging, moderation, roles, webhooks, audit log, RAG" },
-    { "name": "discord_agentic_workflow", "description": "Multi-step agentic task using MCP sampling (SEP-1577)" },
-    { "name": "discord_help", "description": "Context-aware documentation for any Discord operation" }
-  ]
+    {
+      "name": "discord_tool",
+      "description": "Unified Discord portmanteau - 43 operations: guilds, channels, messages, moderation, roles, invites, webhooks, emojis, stickers, audit log, RAG"
+    },
+    {
+      "name": "discord_fleet_tool",
+      "description": "Fleet control plane, DevCraft bridge, Memops distiller, and Forum/Thread/Reaction primitives (15 operations)"
+    },
+    {
+      "name": "discord_agentic_workflow",
+      "description": "Multi-step agentic task using MCP sampling (SEP-1577)"
+    },
+    {
+      "name": "discord_help",
+      "description": "Context-aware documentation for any Discord operation"
+    },
+    {
+      "name": "show_guilds_card",
+      "description": "Show the servers the bot can see as a card"
+    },
+    {
+      "name": "show_guild_channels_card",
+      "description": "Show the channels of a server as a card"
+    },
+    {
+      "name": "show_messages_card",
+      "description": "Show recent messages of a channel as cards"
+    },
+    {
+      "name": "start_message_watcher_tool",
+      "description": "Start watching channels for new messages"
+    },
+    {
+      "name": "stop_message_watcher_tool",
+      "description": "Stop the message watcher"
+    },
+    {
+      "name": "message_watcher_status_tool",
+      "description": "Show what the message watcher is doing"
+    }
+  ],
+  "user_config": {
+    "discord_token": {
+      "type": "string",
+      "title": "Discord bot token",
+      "description": "From discord.com/developers/applications: your application, Bot, Reset Token.",
+      "sensitive": true,
+      "required": true
+    }
+  }
 }

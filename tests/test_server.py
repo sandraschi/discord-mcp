@@ -3,6 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from discord_mcp import __version__
 from discord_mcp.server import app
 
 client = TestClient(app)
@@ -24,7 +25,7 @@ def test_meta_endpoint():
     assert resp.status_code == 200
     body = resp.json()
     assert body["service"] == "discord-mcp"
-    assert body["version"] == "0.3.0"
+    assert body["version"] == __version__
     assert "tools" in body
     assert "discord_tool" in body["tools"]
     assert "show_guilds_card" in body["tools"]
@@ -38,7 +39,7 @@ def test_diagnostics_endpoint():
     body = resp.json()
     assert body["success"] is True
     assert body["server"] == "discord-mcp"
-    assert body["version"] == "0.3.0"
+    assert body["version"] == __version__
 
 
 def test_skills_endpoint():

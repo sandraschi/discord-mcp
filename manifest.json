@@ -1,10 +1,10 @@
 {
   "manifest_version": "0.2",
   "name": "discord-mcp",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "FastMCP 3.4+ Discord bridge - 43 portmanteau operations, LanceDB RAG, sampling-based agentic workflows, Prefab UI cards, bundled skills, and SOTA web dashboard",
   "author": {
-    "name": "Sandra Schieder"
+    "name": "Sandra Schipal"
   },
   "server": {
     "type": "python",

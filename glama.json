@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "name": "discord-mcp",
   "description": "FastMCP 3.4+ Discord bridge: 43 portmanteau operations, LanceDB RAG, sampling-based agentic workflows, Prefab UI cards, bundled skills.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "categories": ["messaging", "moderation", "search", "agentic"],
   "tools": [
     "discord_tool",
