@@ -3,9 +3,11 @@
 
 ## [0.4.0] - 2026-12-29
 ### Fixed (2026-12-29, installed app and Claude Desktop bundle)
-- **Data loss in the installed app:** scheduled messages, notification routes, approvals and statistics were stored in a
-  temporary folder that Windows threw away when the app closed. They now live in `%LOCALAPPDATA%\ai.fleet.discord-mcp`,
-  with the settings. Settings, automation rules, Slack links and the search index of older builds are taken along.
+- **Data loss in the installed app:** scheduled messages, notification routes, approvals and statistics were stored in
+  the Windows temp folder (`%TEMP%\data`) and lost as soon as something cleaned it. They now live in
+  `%LOCALAPPDATA%\ai.fleet.discord-mcp`, with the settings. Settings, automation rules, Slack links and the search index
+  of older builds are taken along; the databases in `%TEMP%\data` are not. (Corrected after the release: this entry
+  first said the data was deleted whenever the app closed.)
 - **Own port 11357:** the installed app used port 10756, the same as a copy running from source, and stopped whatever
   program held that port. It now has its own port and only ever stops its own leftover backend.
 - Closing the app stops the whole backend; before, the server kept running in the background.
