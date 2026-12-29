@@ -5,6 +5,7 @@ import { api, type SlackMapping } from "../lib/api";
 export default function Bridge() {
   const [mappings, setMappings] = useState<SlackMapping[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -16,7 +17,7 @@ export default function Bridge() {
     setLoading(true);
     setErr(null);
     api.getSlackBridge()
-      .then((data) => setMappings(data || []))
+      .then((data) => { setMappings(data || []); setLoaded(true); })
       .catch((e) => setErr(e instanceof Error ? e.message : "Failed to load Slack bridge"))
       .finally(() => setLoading(false));
   };
@@ -55,6 +56,8 @@ export default function Bridge() {
   };
 
   const saveMappingsPayload = (payload: SlackMapping[]) => {
+    // Saving replaces the whole list, so never save one that was not loaded first.
+    if (!loaded) { setErr("Mappings could not be loaded. Reload this page before changing them."); return; }
     setIsSaving(true);
     api.saveSlackBridge(payload)
       .then(() => {

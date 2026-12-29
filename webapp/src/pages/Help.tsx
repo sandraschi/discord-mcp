@@ -265,7 +265,7 @@ ${S.p("The server has two rate-limit layers. Server-side anti-spam (configurable
 ${S.p("Discord API rate limits (HTTP 429 with retry_after): the server auto-retries up to 5 times with exponential backoff and respects Discord's Retry-After header. If Discord keeps 429-ing you, slow down — Discord may temporarily ban the bot if you ignore their limits.")}
 
 ${S.h2("Port conflict?")}
-${S.p("Ports are 10756 (backend) and 10757 (frontend). If something else is using them, kill zombies with: Get-NetTCPConnection -LocalPort 10756 | Stop-Process -Id {OwningProcess} -Force. Then re-run start.ps1.")}
+${S.p("The installed desktop app uses its own port, 11357. From source, ports are 10756 (backend) and 10757 (frontend). If something else is using them, kill zombies with: Get-NetTCPConnection -LocalPort 10756 | Stop-Process -Id {OwningProcess} -Force. Then re-run start.ps1.")}
 
 ${S.h2("Is AI/LLM usage allowed on Discord?")}
 ${S.p("Yes — bots can use LLMs to process messages, moderate, search history, and generate responses. This is what discord-mcp does: LLM as a tool to serve your community.")}

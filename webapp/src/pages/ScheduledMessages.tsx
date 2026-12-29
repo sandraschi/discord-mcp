@@ -1,6 +1,6 @@
 import { AlertCircle, Calendar, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { api, type Channel } from "../lib/api";
+import { API_BASE, api, type Channel } from "../lib/api";
 import { useGuildPicker } from "../lib/useGuildPicker";
 
 interface ScheduledMessage {
@@ -49,7 +49,7 @@ export default function ScheduledMessages() {
   const load = useCallback(() => {
     setLoading(true);
     setErr(null);
-    fetch("/api/v1/scheduled-messages?limit=100")
+    fetch(`${API_BASE}/api/v1/scheduled-messages?limit=100`)
       .then(async (r) => {
         const data: ScheduledListResponse & { detail?: string } = await r.json();
         if (!r.ok || !data.success) throw new Error(data.detail || data.error || `HTTP ${r.status}`);
@@ -66,7 +66,7 @@ export default function ScheduledMessages() {
     setCreating(true); setCreateErr(null);
     try {
       const iso = new Date(scheduledAt).toISOString();
-      const r = await fetch("/api/v1/scheduled-messages", {
+      const r = await fetch(`${API_BASE}/api/v1/scheduled-messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ guild_id: guildId, channel_id: channelId, content: content.trim(), scheduled_at: iso }),
@@ -81,7 +81,7 @@ export default function ScheduledMessages() {
   const handleCancel = async (id: number) => {
     setCancelErr(null);
     try {
-      const r = await fetch(`/api/v1/scheduled-messages/${id}`, { method: "DELETE" });
+      const r = await fetch(`${API_BASE}/api/v1/scheduled-messages/${id}`, { method: "DELETE" });
       if (r.ok) {
         setMessages((prev) => prev.filter((m) => m.id !== id));
       } else {

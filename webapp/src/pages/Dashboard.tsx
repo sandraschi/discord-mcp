@@ -1,7 +1,7 @@
 import { Activity, ArrowRight, Cpu, Database, Hash, History, Link2, MessageSquare, Network, Server, Shield, Users, Webhook } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { api, type Health } from "../lib/api";
+import { api, BACKEND_ORIGIN, type Health } from "../lib/api";
 import { useServerStore } from "../store/serverStore";
 
 export default function Dashboard() {
@@ -122,7 +122,7 @@ export default function Dashboard() {
       {err && (
         <div className="flex items-center gap-3 p-4 rounded-2xl border border-amber-500/20 bg-amber-500/10 text-amber-200">
           <AlertCircle className="w-5 h-5 flex-shrink-0" />
-          <p className="text-sm">{err}. Run start.ps1 to start the backend.</p>
+          <p className="text-sm">{err}. It may still be starting; this page keeps trying.</p>
         </div>
       )}
 
@@ -213,7 +213,7 @@ export default function Dashboard() {
           <p className="text-2xl font-bold text-white">
             {health?.token_set ? "Set" : "Not set"}
           </p>
-          <p className="text-xs text-slate-500 mt-1">DISCORD_TOKEN in .env</p>
+          <p className="text-xs text-slate-500 mt-1">Enter it under Settings</p>
         </div>
 
         <div className="rounded-2xl border border-white/10 bg-[#0f0f12]/80 backdrop-blur-sm p-5">
@@ -296,7 +296,7 @@ export default function Dashboard() {
           </div>
           <p className="text-sm font-mono text-indigo-300/90 break-all">
             {health?.mcp_http_path
-              ? `http://localhost:10756${health.mcp_http_path}`
+              ? `${BACKEND_ORIGIN}${health.mcp_http_path}`
               : "—"}
           </p>
           <p className="text-xs text-slate-500 mt-2">

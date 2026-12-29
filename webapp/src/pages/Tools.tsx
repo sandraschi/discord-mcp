@@ -1,6 +1,6 @@
 import { AlertCircle, Terminal } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api, type Meta } from "@/lib/api";
+import { api, BACKEND_ORIGIN, type Meta } from "@/lib/api";
 
 export default function Tools() {
   const [meta, setMeta] = useState<Meta | null>(null);
@@ -73,7 +73,7 @@ export default function Tools() {
       <p className="text-xs text-slate-600">
         HTTP MCP URL:{" "}
         <span className="font-mono text-slate-500">
-          http://localhost:10756/mcp
+          {BACKEND_ORIGIN}/mcp
         </span>
       </p>
     </div>

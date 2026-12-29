@@ -1,4 +1,7 @@
-export const API_BASE = import.meta.env.DEV ? "" : "http://127.0.0.1:10756";
+// Production builds only run in the installed app, whose backend has its own port
+// (BACKEND_PORT in native/src/backend.rs). In dev, vite proxies to 10756.
+export const API_BASE = import.meta.env.DEV ? "" : "http://127.0.0.1:11357";
+export const BACKEND_ORIGIN = API_BASE || "http://localhost:10756";
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const url = path.startsWith("http") ? path : `${API_BASE}${path}`;
@@ -425,6 +428,10 @@ export interface CommsWatcherStart {
 
 export const api = {
   getHealth: () => request<Health>("/api/v1/health"),
+  getLocalLlms: () =>
+    request<{
+      engines: { name: string; available: boolean; models: string[] }[];
+    }>("/api/v1/local-llms"),
   getMeta: () => request<Meta>("/api/v1/meta"),
   getSkills: () => request<SkillsResponse>("/api/v1/skills"),
   getSkillContent: (name: string) => request<SkillContentResponse>(`/api/v1/skills/${name}`),

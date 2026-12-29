@@ -5,6 +5,7 @@ import { api, type AutomationRule } from "../lib/api";
 export default function Rules() {
   const [rules, setRules] = useState<AutomationRule[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -19,7 +20,7 @@ export default function Rules() {
     setLoading(true);
     setErr(null);
     api.getRules()
-      .then((data) => setRules(data || []))
+      .then((data) => { setRules(data || []); setLoaded(true); })
       .catch((e) => setErr(e instanceof Error ? e.message : "Failed to load rules"))
       .finally(() => setLoading(false));
   };
@@ -63,6 +64,8 @@ export default function Rules() {
   };
 
   const saveRulesPayload = (payload: AutomationRule[]) => {
+    // Saving replaces the whole list, so never save one that was not loaded first.
+    if (!loaded) { setErr("Rules could not be loaded. Reload this page before changing them."); return; }
     setIsSaving(true);
     api.saveRules(payload)
       .then(() => {

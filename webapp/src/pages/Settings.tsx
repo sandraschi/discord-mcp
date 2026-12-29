@@ -1,6 +1,7 @@
 import { AlertCircle, Cpu, RefreshCw, Settings as SettingsIcon, Shield, Key, CheckCircle, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type IntentsResponse } from "../lib/api";
+import { useServerStore } from "../store/serverStore";
 
 const LLM_PROVIDER_KEY = "discord-mcp-llm-provider";
 const LLM_MODEL_KEY = "discord-mcp-llm-model";
@@ -21,33 +22,6 @@ function loadLlmModel(): string {
   try { return localStorage.getItem(LLM_MODEL_KEY) || ""; } catch { return ""; }
 }
 
-async function probeProvider(p: ProviderItem): Promise<"detected" | "not_found"> {
-  const endpoint = p.name === "Ollama" ? "/api/tags" : "/v1/models";
-  try {
-    const r = await fetch(`${p.base}${endpoint}`, { signal: AbortSignal.timeout(3000) });
-    return r.ok ? "detected" : "not_found";
-  } catch {
-    return "not_found";
-  }
-}
-
-async function fetchModels(provider: ProviderItem): Promise<string[]> {
-  try {
-    if (provider.name === "Ollama") {
-      const r = await fetch(`${provider.base}/api/tags`, { signal: AbortSignal.timeout(3000) });
-      if (!r.ok) return [];
-      const data = await r.json();
-      return (data.models || []).map((m: any) => m.name);
-    }
-    const r = await fetch(`${provider.base}/v1/models`, { signal: AbortSignal.timeout(3000) });
-    if (!r.ok) return [];
-    const data = await r.json();
-    return (data.data || []).map((m: any) => m.id || m.name);
-  } catch {
-    return [];
-  }
-}
-
 export default function Settings() {
   const [intents, setIntents] = useState<IntentsResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -62,20 +36,20 @@ export default function Settings() {
   const [selectedProvider, setSelectedProvider] = useState(loadLlmProvider);
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [selectedModel, setSelectedModel] = useState(loadLlmModel);
-  const [modelsLoading, setModelsLoading] = useState(false);
+  const [modelsByProvider, setModelsByProvider] = useState<Record<string, string[]>>({});
+  const loadGuilds = useServerStore((s) => s.loadGuilds);
 
   const runProbe = async () => {
     setProviderStatus(Object.fromEntries(PROVIDERS_TO_PROBE.map((p) => [p.name, "probing"])));
-    const results = await Promise.all(PROVIDERS_TO_PROBE.map(async (p) => {
-      const status = await probeProvider(p);
-      return { name: p.name, item: p, status };
-    }));
+    const { engines } = await api.getLocalLlms().catch(() => ({ engines: [] }));
     const statusMap: Record<string, ProviderStatus> = {};
     const detected: ProviderItem[] = [];
-    for (const r of results) {
-      statusMap[r.name] = r.status;
-      if (r.status === "detected") detected.push(r.item);
+    for (const p of PROVIDERS_TO_PROBE) {
+      const found = engines.some((e) => e.name === p.name && e.available);
+      statusMap[p.name] = found ? "detected" : "not_found";
+      if (found) detected.push(p);
     }
+    setModelsByProvider(Object.fromEntries(engines.map((e) => [e.name, e.models])));
     setProviderStatus(statusMap);
     setDetectedProviders(detected);
 
@@ -93,19 +67,17 @@ export default function Settings() {
     if (selectedProvider) {
       const prov = PROVIDERS_TO_PROBE.find((p) => p.name === selectedProvider);
       if (prov && providerStatus[selectedProvider] === "detected") {
-        setModelsLoading(true);
-        fetchModels(prov).then((models) => {
-          setAvailableModels(models);
-          const saved = loadLlmModel();
-          if (saved && models.includes(saved)) {
-            setSelectedModel(saved);
-          } else if (models.length > 0) {
-            setSelectedModel(models[0]);
-          }
-        }).finally(() => setModelsLoading(false));
+        const models = modelsByProvider[selectedProvider] ?? [];
+        setAvailableModels(models);
+        const saved = loadLlmModel();
+        if (saved && models.includes(saved)) {
+          setSelectedModel(saved);
+        } else if (models.length > 0) {
+          setSelectedModel(models[0]);
+        }
       }
     }
-  }, [selectedProvider, providerStatus]);
+  }, [selectedProvider, providerStatus, modelsByProvider]);
 
   const load = () => {
     Promise.all([api.getIntents(), api.getHealth()])
@@ -128,7 +100,7 @@ export default function Settings() {
     if (samplingBaseUrl) payload.DISCORD_SAMPLING_BASE_URL = samplingBaseUrl;
     api.saveSettings(payload)
       .then((r) => {
-        if (r.success) { setSaveSuccess(true); setTimeout(() => setSaveSuccess(false), 3000); }
+        if (r.success) { if (payload.DISCORD_TOKEN) loadGuilds(); setSaveSuccess(true); setTimeout(() => setSaveSuccess(false), 3000); }
         else setErr(r.error || "Failed");
       })
       .catch((e) => setErr(e instanceof Error ? e.message : "Save failed"));
@@ -212,9 +184,7 @@ export default function Settings() {
                     onChange={(e) => { setSelectedModel(e.target.value); localStorage.setItem(LLM_MODEL_KEY, e.target.value); }}
                     className="w-full rounded-xl bg-zinc-800 text-zinc-100 border border-zinc-600 px-3 py-2 text-sm"
                   >
-                    {modelsLoading ? (
-                      <option value="">Loading...</option>
-                    ) : availableModels.length === 0 ? (
+                    {availableModels.length === 0 ? (
                       <option value="">No models found</option>
                     ) : (
                       availableModels.map((m) => <option key={m} value={m}>{m}</option>)

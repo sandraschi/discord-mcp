@@ -2,7 +2,7 @@ import { AlertCircle, RefreshCw } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { api, type Health } from "@/lib/api";
+import { API_BASE, api, type Health } from "@/lib/api";
 import {
   applyTheme,
   getStoredTheme,
@@ -114,6 +114,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     subtitle: "Fleet dashboard",
   };
   const [health, setHealth] = useState<Health | null>(null);
+  // False until the backend first answers. The installed app opens before it is up.
+  const [connected, setConnected] = useState(false);
+  const [slowStart, setSlowStart] = useState(false);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   // Global server-list status: every page inherits this banner, so a dead
   // backend or bad token is never a silent blank page.
@@ -123,12 +126,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const loadGuilds = useServerStore((s) => s.loadGuilds);
 
   useEffect(() => {
-    if (guilds.length === 0 && !guildsLoading && !guildsError) loadGuilds();
-  }, [guilds.length, guildsLoading, guildsError, loadGuilds]);
+    if (connected && guilds.length === 0) loadGuilds();
+  }, [connected, guilds.length, loadGuilds]);
 
   useEffect(() => {
     let cancelled = false;
     let first = true;
+    let timer: number | undefined;
+    const slow = window.setTimeout(() => setSlowStart(true), 90000);
     const poll = async () => {
       try {
         const h = await api.getHealth();
@@ -136,6 +141,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           setHealth(h);
           if (first) {
             first = false;
+            setConnected(true);
             setLogs((prev) => [
               ...prev.slice(-200),
               {
@@ -147,7 +153,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           }
         }
       } catch (e) {
-        if (!cancelled) {
+        // Before the first answer this is startup, not an error.
+        if (!cancelled && !first) {
           setHealth(null);
           const msg = e instanceof Error ? e.message : "health fetch failed";
           setLogs((prev) => [
@@ -157,11 +164,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         }
       }
     };
-    poll();
-    const id = window.setInterval(poll, 15000);
+    const loop = async () => {
+      await poll();
+      if (!cancelled) timer = window.setTimeout(loop, first ? 1500 : 15000);
+    };
+    loop();
     return () => {
       cancelled = true;
-      window.clearInterval(id);
+      window.clearTimeout(timer);
+      window.clearTimeout(slow);
     };
   }, []);
 
@@ -196,15 +207,27 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               onCycleTheme={cycleTheme}
               onOpenPalette={() => setPaletteOpen(true)}
             />
-            {guildsLoading && guilds.length === 0 && (
+            {!connected && (
+              <p className="text-slate-400 text-sm mb-4">
+                Waiting for the backend to start…
+              </p>
+            )}
+            {!connected && slowStart && (
+              <p className="text-amber-200 text-sm mb-4">
+                {API_BASE
+                  ? "The backend does not answer. Another program may be using port 11357, or security software may have blocked it. Details: %LOCALAPPDATA%\\ai.fleet.discord-mcp\\logs\\backend-spawn.log"
+                  : "The backend does not answer. Start it with start.ps1."}
+              </p>
+            )}
+            {connected && guildsLoading && guilds.length === 0 && (
               <p className="text-slate-400 text-sm mb-4">Loading servers…</p>
             )}
-            {guildsError && (
+            {connected && guildsError && (
               <div className="flex items-center gap-3 p-4 rounded-2xl border border-red-500/20 bg-red-500/10 text-red-200 mb-4">
                 <AlertCircle className="w-5 h-5 flex-shrink-0" />
                 <p className="text-sm flex-1">
-                  Servers unavailable: {guildsError} — check the backend
-                  (start.ps1, port 10756) and DISCORD_TOKEN.
+                  Servers unavailable: {guildsError}.
+                  {health ? " Check the bot token under Settings." : ""}
                 </p>
                 <button
                   type="button"
@@ -215,7 +238,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
             )}
-            {children}
+            {/* Pages load their data once, so they open only when there is a backend. */}
+            {connected && children}
           </div>
         </div>
       </main>
