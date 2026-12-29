@@ -8,6 +8,8 @@ Same pattern as blender-mcp and browser-mcp.
 
 from __future__ import annotations
 
+import logging
+import re
 import time
 from collections import deque
 from typing import Any
@@ -15,6 +17,22 @@ from typing import Any
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 LOG_PATH = "/api/v1/request-log"
+
+_WEBHOOK_TOKEN = re.compile(r"(/webhooks/[^/?\s]+/)[^/?\s]+")
+
+
+def hide_webhook_token(path: str) -> str:
+    """The token is part of the path, and whoever has it can post to the channel."""
+    return _WEBHOOK_TOKEN.sub(r"\1***", path)
+
+
+class HideWebhookTokens(logging.Filter):
+    """For uvicorn's access log, whose arguments are (client, method, path, version, status)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(hide_webhook_token(a) if isinstance(a, str) else a for a in record.args)
+        return True
 
 
 class RequestLogMiddleware:
@@ -32,7 +50,7 @@ class RequestLogMiddleware:
         entry: dict[str, Any] = {
             "ts": time.time(),
             "method": scope["method"],
-            "path": scope["path"],
+            "path": hide_webhook_token(scope["path"]),
             "origin": headers.get(b"origin", b"").decode("latin-1"),
             "status": -1,
         }

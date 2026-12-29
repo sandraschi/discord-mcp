@@ -144,6 +144,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const guildsLoading = useServerStore((s) => s.loading);
   const guildsError = useServerStore((s) => s.error);
   const loadGuilds = useServerStore((s) => s.loadGuilds);
+  const tokenMissing = guildsError?.includes("token not set") ?? false;
 
   useEffect(() => {
     if (connected && guilds.length === 0) loadGuilds();
@@ -243,10 +244,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                   : "The backend does not answer. Start it with start.ps1."}
               </p>
             )}
+            {connected && !health && (
+              <p className="text-amber-200 text-sm mb-4">
+                The backend stopped answering. If it does not come back, restart the app.
+              </p>
+            )}
             {connected && guildsLoading && guilds.length === 0 && (
               <p className="text-slate-400 text-sm mb-4">Loading servers…</p>
             )}
-            {connected && guildsError && health?.token_set === false && (
+            {connected && tokenMissing && (
               <p className="p-4 rounded-2xl border border-amber-500/20 bg-amber-500/10 text-amber-200 text-sm mb-4">
                 No bot token yet.{" "}
                 <Link to="/settings" className="underline">
@@ -255,7 +261,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 to connect your servers. The Bots page explains how to get one.
               </p>
             )}
-            {connected && guildsError && health?.token_set !== false && (
+            {connected && guildsError && !tokenMissing && (
               <div className="flex items-center gap-3 p-4 rounded-2xl border border-red-500/20 bg-red-500/10 text-red-200 mb-4">
                 <AlertCircle className="w-5 h-5 flex-shrink-0" />
                 <p className="text-sm flex-1">

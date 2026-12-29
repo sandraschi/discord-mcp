@@ -30,7 +30,7 @@ fn dev_backend_path() -> Option<PathBuf> {
     path.exists().then_some(path)
 }
 
-fn log_line(app: &AppHandle, message: &str) {
+pub fn log_line(app: &AppHandle, message: &str) {
     eprintln!("[backend] {message}");
     if let Ok(dir) = app.path().app_log_dir() {
         let _ = fs::create_dir_all(&dir);
@@ -254,8 +254,12 @@ pub fn spawn_backend(app: AppHandle, state: &BackendProcess) -> Result<String, S
 fn watch_backend_stream<R: std::io::Read + Send + 'static>(stream: R, app: AppHandle) {
     let reader = BufReader::new(stream);
     let mut ready = false;
-    for line in reader.lines().map_while(Result::ok) {
-        log_line(&app, &line);
+    // Python writes piped output in the Windows code page, so a name like Juergen with an
+    // umlaut is not UTF-8; lines() would end the log there.
+    for bytes in reader.split(b'\n').map_while(Result::ok) {
+        let line = String::from_utf8_lossy(&bytes);
+        let line = line.trim_end();
+        log_line(&app, line);
         if !ready
             && (line.contains("Uvicorn running") || line.contains("Application startup complete"))
         {

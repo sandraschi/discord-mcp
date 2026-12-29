@@ -85,7 +85,7 @@ from .message_watcher import (
 )
 from .portmanteau import _resolve_discord_token, discord_tool, send_embeds
 from .rate_limit import get_rate_limit_config
-from .request_log import LOG_PATH, RequestLog, RequestLogMiddleware
+from .request_log import LOG_PATH, HideWebhookTokens, RequestLog, RequestLogMiddleware
 from .sampling import DiscordSamplingHandler
 from .scheduler import (
     cancel_scheduled_message,
@@ -463,6 +463,7 @@ from .routes_v2 import router as _v2_router
 
 app.include_router(_v2_router)
 
+logging.getLogger("uvicorn.access").addFilter(HideWebhookTokens())
 _request_log = RequestLog()
 app.add_middleware(RequestLogMiddleware, log=_request_log)
 app.add_api_route(LOG_PATH, _request_log.snapshot, methods=["GET"])
@@ -579,7 +580,10 @@ async def api_save_settings(body: SaveSettingsBody):
 async def api_get_rules():
     from .rules import _load_rules
 
-    return _load_rules()
+    try:
+        return _load_rules(strict=True)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=500, detail=f"rules.json cannot be read: {exc}") from exc
 
 
 @app.post("/api/v1/rules")
@@ -587,8 +591,9 @@ async def api_save_rules(body: SaveAutomationRulesBody):
     from .rules import _save_rules
 
     rules_dict = [r.dict() for r in body.rules]
-    success = _save_rules(rules_dict)
-    return {"success": success}
+    if not _save_rules(rules_dict):
+        raise HTTPException(status_code=500, detail="rules.json could not be written")
+    return {"success": True}
 
 
 @app.get("/api/v1/stats/analytics")
@@ -613,7 +618,10 @@ class SaveSlackBridgeBody(BaseModel):
 async def api_get_slack_bridge():
     from .slack_bridge import _load_mappings
 
-    return _load_mappings()
+    try:
+        return _load_mappings(strict=True)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=500, detail=f"slack_bridge.json cannot be read: {exc}") from exc
 
 
 @app.post("/api/v1/slack-bridge")
@@ -621,8 +629,9 @@ async def api_save_slack_bridge(body: SaveSlackBridgeBody):
     from .slack_bridge import _save_mappings
 
     maps = [m.dict() for m in body.mappings]
-    success = _save_mappings(maps)
-    return {"success": success}
+    if not _save_mappings(maps):
+        raise HTTPException(status_code=500, detail="slack_bridge.json could not be written")
+    return {"success": True}
 
 
 @app.get("/api/v1/intents")

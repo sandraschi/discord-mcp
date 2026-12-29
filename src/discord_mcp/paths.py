@@ -27,10 +27,15 @@ def enter_app_folder() -> Path:
         source, target = old / name, folder / name
         if target.exists():
             continue
+        part = folder / f"{name}.part"  # renamed when complete, so an interrupted copy starts over
         if source.is_dir():
-            shutil.copytree(source, target)
+            shutil.rmtree(part, ignore_errors=True)
+            shutil.copytree(source, part)
         elif source.is_file():
-            shutil.copy2(source, target)
+            shutil.copy2(source, part)
+        else:
+            continue
+        part.rename(target)
     os.chdir(folder)
     return folder
 

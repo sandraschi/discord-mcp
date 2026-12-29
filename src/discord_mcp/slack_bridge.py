@@ -8,13 +8,16 @@ logger = logging.getLogger(__name__)
 BRIDGE_FILE = Path.cwd() / "slack_bridge.json"
 
 
-def _load_mappings() -> list[dict[str, Any]]:
+def _load_mappings(strict: bool = False) -> list[dict[str, Any]]:
+    """strict: raise when the file is damaged. The page must not take it for an empty list and save over it."""
     if not BRIDGE_FILE.is_file():
         return []
     try:
-        return json.loads(BRIDGE_FILE.read_text(encoding="utf-8"))
+        return json.loads(BRIDGE_FILE.read_text(encoding="utf-8-sig"))
     except Exception as e:
         logger.error("Failed to load Slack bridge mappings: %s", e)
+        if strict:
+            raise
         return []
 
 

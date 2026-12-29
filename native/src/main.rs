@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod backend;
-use backend::{BackendProcess, spawn_backend, stop_managed_child};
+use backend::{BackendProcess, log_line, spawn_backend, stop_managed_child};
 use tauri::{Emitter, Manager};
 
 fn main() {
@@ -22,7 +22,7 @@ fn main() {
             // Not on this thread: waiting for a busy port would keep the window from opening.
             tauri::async_runtime::spawn_blocking(move || {
                 if let Err(e) = spawn_backend(handle.clone(), handle.state::<BackendProcess>().inner()) {
-                    eprintln!("Backend error: {e}");
+                    log_line(&handle, &format!("Backend error: {e}"));
                     let _ = handle.emit("backend-status", format!("error: {e}"));
                 }
             });

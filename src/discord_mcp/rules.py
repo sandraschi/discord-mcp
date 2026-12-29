@@ -10,13 +10,16 @@ logger = logging.getLogger(__name__)
 RULES_FILE = Path.cwd() / "rules.json"
 
 
-def _load_rules() -> list[dict[str, Any]]:
+def _load_rules(strict: bool = False) -> list[dict[str, Any]]:
+    """strict: raise when the file is damaged. The page must not take it for an empty list and save over it."""
     if not RULES_FILE.is_file():
         return []
     try:
-        return json.loads(RULES_FILE.read_text(encoding="utf-8"))
+        return json.loads(RULES_FILE.read_text(encoding="utf-8-sig"))
     except Exception as e:
         logger.error("Failed to load rules: %s", e)
+        if strict:
+            raise
         return []
 
 
