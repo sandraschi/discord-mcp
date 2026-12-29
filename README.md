@@ -11,7 +11,7 @@
 
 Connect your Discord bot to MCP clients -- list servers, send messages, moderate members, search message history with RAG, run agentic workflows, and bridge Discord with DevCraft and Memops from Cursor or Claude Desktop.
 
-**v0.3.0** · 43 core + 15 fleet ops · FastMCP 3.4+ · Comms lane · [Releases](https://github.com/sandraschi/discord-mcp/releases)
+**v0.4.0** · 43 core + 15 fleet ops · FastMCP 3.4+ · Comms lane · [Releases](https://github.com/sandraschi/discord-mcp/releases)
 
 ---
 
@@ -42,6 +42,19 @@ Connect your Discord bot to MCP clients -- list servers, send messages, moderate
 
 ## Quick start
 
+### Windows app (Windows 11, or Windows 10 with the WebView2 runtime)
+
+1. Download **`discord-mcp-0.4.0-setup.exe`** from [Releases](https://github.com/sandraschi/discord-mcp/releases/latest) and run it.
+   The installer is unsigned, so Windows SmartScreen may warn you: click **More info**, then **Run anyway**.
+2. Start **Discord MCP**, open **Settings**, paste your [bot token](docs/CONFIGURATION.md#discord-bot-token) and save.
+
+### Claude Desktop only
+
+Download **`discord-mcp-0.4.0.mcpb`** from [Releases](https://github.com/sandraschi/discord-mcp/releases/latest) and drag it
+onto Claude Desktop. It asks for your bot token. Needs [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv`).
+
+### From source
+
 ```powershell
 git clone https://github.com/sandraschi/discord-mcp
 cd discord-mcp
@@ -51,7 +64,7 @@ cd discord-mcp
 1. Copy `.env.example` → `.env` and set `DISCORD_TOKEN` ([bot setup](docs/CONFIGURATION.md#discord-bot-token))
 2. Open dashboard **http://127.0.0.1:10757** · API **http://127.0.0.1:10756**
 
-Other install paths (just, Cursor, Claude Desktop, no-git): **[INSTALL.md](INSTALL.md)**
+Other install paths (just, Cursor, manual setup): **[INSTALL.md](INSTALL.md)**
 
 ---
 
@@ -77,6 +90,9 @@ Other install paths (just, Cursor, Claude Desktop, no-git): **[INSTALL.md](INSTA
 |---------|------|-----|
 | Backend (REST + MCP `/mcp`) | 10756 | http://127.0.0.1:10756 |
 | Web dashboard | 10757 | http://127.0.0.1:10757 |
+| Installed Windows app (backend) | 11357 | http://127.0.0.1:11357 |
+
+The API listens on this PC only and has no login: any program running on your PC can use the bot through it.
 
 ---
 

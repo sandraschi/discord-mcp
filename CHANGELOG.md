@@ -1,5 +1,25 @@
 
 ## [Unreleased]
+
+## [0.4.0] - 2026-12-29
+### Fixed (2026-12-29, installed app and Claude Desktop bundle)
+- **Data loss in the installed app:** scheduled messages, notification routes, approvals and statistics were stored in a
+  temporary folder that Windows threw away when the app closed. They now live in `%LOCALAPPDATA%\ai.fleet.discord-mcp`,
+  with the settings. Settings, automation rules, Slack links and the search index of 0.3.0 are taken along.
+- **Own port 11357:** the installed app used port 10756, the same as a copy running from source, and stopped whatever
+  program held that port. It now has its own port and only ever stops its own leftover backend.
+- Closing the app stops the whole backend; before, the server kept running in the background.
+- The Scheduled Messages page works in the installed app, and Settings finds Ollama there.
+- Pages wait for the backend to start, instead of showing errors that stayed. Rules and Slack links that could not be
+  loaded can no longer be overwritten. If the backend does not start, the app says so and names the log file.
+- Starting the app twice shows the open window instead of breaking it.
+- Webhook addresses are no longer written to logs.
+- The app starts on a clean Windows without the Visual C++ runtime. Updating stops the running app first.
+- The `.mcpb` bundle installs its dependencies (0.3.0 did not start), asks for the bot token, and lists the real tools.
+### Fixed (2026-12-21 and 2026-12-22)
+- Scheduler, approvals, search index, rules, threads, reply loop and operator checks; messages expose `author_id`.
+- The embed builder sends real embeds; the scheduled list shows errors.
+- Digest and CI alerts are retried, approvals are recorded before their reactions, `fleet-*` channels are mapped.
 ### Added & Fixed (2026-12-07)
 - **WAL SQLite persistence (`storage.py`)**: durable `data/discord_mcp.db` for analytics counters/hourly volume (survives NSSM restarts), fleet notify routes, deduplicated incident threads, dispatch history, and remote gatekeeper approvals.
 - **Universal Fleet Notification Bus (`notify.py`)**: `POST /api/v1/notify` + route CRUD (`/api/v1/notify/routes`, `/api/v1/notify/history`) with `explicit > repo:<name> > topic:<name> > default > DISCORD_NOTIFY_CHANNEL_ID` resolution, severity-styled embeds, rate-limit checks, and `dedupe_key` thread grouping.

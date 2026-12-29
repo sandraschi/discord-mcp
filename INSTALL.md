@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-Install these if you don't have them:
+For Options B, C and D, install these if you don't have them:
 
 | Tool | Purpose | Install (Windows) |
 |------|---------|-------------------|
@@ -17,13 +17,24 @@ You also need a **Discord bot token** — see [docs/CONFIGURATION.md](docs/CONFI
 
 ---
 
-## Option A — MCPB drag and drop (when published)
+## Option A - Ready-made download (Windows)
 
-1. Go to [Releases](https://github.com/sandraschi/discord-mcp/releases/latest)
-2. Download `discord-mcp-*.mcpb` (when available)
-3. Claude Desktop → Settings → MCP Servers → Install from file
+### Windows app
 
-Until MCPB ships, use Option B or C.
+1. Go to [Releases](https://github.com/sandraschi/discord-mcp/releases/latest), download `discord-mcp-0.4.0-setup.exe` and run it.
+   The installer is unsigned, so Windows SmartScreen may warn you: click **More info**, then **Run anyway**.
+2. Start **Discord MCP** from the Start menu. The first start can take up to a minute.
+3. Open **Settings**, paste your bot token and save.
+
+The app needs the Microsoft WebView2 runtime, which Windows 11 and up-to-date Windows 10 already have
+(otherwise: `winget install Microsoft.EdgeWebView2Runtime`). It keeps its settings and data in `%LOCALAPPDATA%\ai.fleet.discord-mcp`
+and uses port **11357**, so it can run next to a copy started from source.
+
+### Claude Desktop
+
+1. Install uv: `winget install astral-sh.uv`
+2. Download `discord-mcp-0.4.0.mcpb` from [Releases](https://github.com/sandraschi/discord-mcp/releases/latest) and drag it onto Claude Desktop.
+3. Enter your bot token when asked. The first start downloads the Python packages and can take a few minutes.
 
 ---
 
