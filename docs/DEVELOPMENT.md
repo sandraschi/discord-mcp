@@ -20,6 +20,17 @@ node --version
 just --version
 ```
 
+## Run from source
+
+```powershell
+git clone https://github.com/sandraschi/discord-mcp
+cd discord-mcp
+.\start.ps1
+```
+
+1. Copy `.env.example` to `.env` and set `DISCORD_TOKEN` ([bot setup](CONFIGURATION.md#discord-bot-token))
+2. Open dashboard **http://127.0.0.1:10757**, API **http://127.0.0.1:10756**
+
 ## Clone and bootstrap
 
 ```powershell

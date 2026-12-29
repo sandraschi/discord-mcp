@@ -55,14 +55,7 @@ onto Claude Desktop. It asks for your bot token. Needs [uv](https://docs.astral.
 
 ### From source
 
-```powershell
-git clone https://github.com/sandraschi/discord-mcp
-cd discord-mcp
-.\start.ps1
-```
-
-1. Copy `.env.example` → `.env` and set `DISCORD_TOKEN` ([bot setup](docs/CONFIGURATION.md#discord-bot-token))
-2. Open dashboard **http://127.0.0.1:10757** · API **http://127.0.0.1:10756**
+Clone, start and open the dashboard: **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#run-from-source)**
 
 Other install paths (just, Cursor, manual setup): **[INSTALL.md](INSTALL.md)**
 
