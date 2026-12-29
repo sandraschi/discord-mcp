@@ -19,11 +19,8 @@ export default function LoggerPanel({ lines, defaultOpen = false }: Props) {
   }, [open, paused]);
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-40 pointer-events-none flex justify-center">
-      <div
-        className="pointer-events-auto w-full max-w-7xl mx-auto px-4 mb-4"
-        style={{ marginLeft: "max(1rem, env(safe-area-inset-left))" }}
-      >
+    <div className="absolute bottom-0 left-0 right-0 z-40 pointer-events-none flex justify-center">
+      <div className="pointer-events-auto w-full max-w-7xl mx-auto px-4 mb-4">
         <div className="rounded-2xl border border-white/10 bg-[#0c0c10]/95 backdrop-blur-xl shadow-2xl overflow-hidden">
           <button
             type="button"

@@ -68,7 +68,7 @@ export default function Chat() {
   const [skillsErr, setSkillsErr] = useState<string | null>(null);
   const pollFail = useRef(0);
 
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+  useEffect(() => { const box = endRef.current?.parentElement; box?.scrollTo({ top: box.scrollHeight, behavior: "smooth" }); }, [messages]);
   useEffect(() => { if (!saveHistory(messages)) setPersistWarn("Browser storage unavailable — chat history won't persist this session."); }, [messages]);
   useEffect(() => { localStorage.setItem(PERSONALITY_KEY, personalityId); }, [personalityId]);
 
@@ -82,7 +82,15 @@ export default function Chat() {
     }).catch((e) => setSkillsErr(e instanceof Error ? e.message : String(e)));
 
     api.getHealth().then((h) => {
-      setOllamaStatus(h.sampling?.server_side_llm_ready ? "online" : "offline");
+      // "ready" only means an address is configured; ask whether the local Ollama answers.
+      const usesOllama = h.sampling?.sampling_base_url?.includes(":11434");
+      if (!h.sampling?.server_side_llm_ready || !usesOllama) {
+        setOllamaStatus(h.sampling?.server_side_llm_ready ? "online" : "offline");
+        return;
+      }
+      return api.getLocalLlms().then(({ engines }) =>
+        setOllamaStatus(engines.some((e) => e.name === "Ollama" && e.available) ? "online" : "offline"),
+      );
     }).catch(() => setOllamaStatus("offline"));
   }, []);
 
@@ -210,7 +218,7 @@ export default function Chat() {
           <div className="flex items-center gap-1.5 text-xs text-slate-500">
             <Cpu className={`w-3.5 h-3.5 ${ollamaStatus === "online" ? "text-emerald-400" : ollamaStatus === "probing" ? "text-slate-500 animate-pulse" : "text-slate-600"}`} />
             <span className={ollamaStatus === "online" ? "text-emerald-400" : "text-slate-600"}>
-              {ollamaStatus === "online" ? "Ollama" : ollamaStatus === "probing" ? "Probing…" : "Offline"}
+              {ollamaStatus === "online" ? "LLM online" : ollamaStatus === "probing" ? "Probing…" : "Offline"}
             </span>
           </div>
           <button onClick={handleExport} disabled={messages.length === 0} data-testid="chat-export" title="Export chat" className="p-1.5 rounded text-slate-400 hover:text-white disabled:opacity-30">

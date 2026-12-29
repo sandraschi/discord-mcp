@@ -1,7 +1,7 @@
 import { AlertCircle, RefreshCw } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { API_BASE, api, type Health } from "@/lib/api";
 import {
   applyTheme,
@@ -79,6 +79,26 @@ const PAGE_COPY: Record<string, { title: string; subtitle?: string }> = {
     subtitle: "LLM providers, sampling, and environment.",
   },
   "/help": { title: "Help", subtitle: "Setup and operations." },
+  "/scheduled": { title: "Scheduled", subtitle: "Messages to send later." },
+  "/embed-builder": {
+    title: "Embed Builder",
+    subtitle: "Compose and send rich messages.",
+  },
+  "/roles": { title: "Roles", subtitle: "Roles in the selected server." },
+  "/bans": {
+    title: "Bans",
+    subtitle: "Banned members of the selected server.",
+  },
+  "/webhooks": { title: "Webhooks", subtitle: "Webhooks per channel." },
+  "/audit-log": {
+    title: "Audit Log",
+    subtitle: "Recent moderation and admin actions.",
+  },
+  "/bots": {
+    title: "Bots",
+    subtitle: "How Discord bots work and how to register one.",
+  },
+  "/logs": { title: "Logs", subtitle: "Backend activity log." },
 };
 
 function ts() {
@@ -197,7 +217,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           className="absolute bottom-0 left-0 w-[400px] h-[400px] blur-[100px] rounded-full translate-y-1/3 -translate-x-1/4 pointer-events-none"
           style={{ backgroundColor: "var(--accent-glow-2)" }}
         />
-        <div className="flex-1 overflow-y-auto relative z-10 pb-36 w-full">
+        {/* key: every page opens at the top, not at the last scroll position */}
+        <div
+          key={location.pathname}
+          className="flex-1 overflow-y-auto relative z-10 pb-36 w-full"
+        >
           <div className="max-w-7xl mx-auto w-full px-6 lg:px-10 pt-8">
             <TopBar
               title={copy.title}
@@ -222,11 +246,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             {connected && guildsLoading && guilds.length === 0 && (
               <p className="text-slate-400 text-sm mb-4">Loading servers…</p>
             )}
-            {connected && guildsError && (
+            {connected && guildsError && health?.token_set === false && (
+              <p className="p-4 rounded-2xl border border-amber-500/20 bg-amber-500/10 text-amber-200 text-sm mb-4">
+                No bot token yet.{" "}
+                <Link to="/settings" className="underline">
+                  Enter it under Settings
+                </Link>{" "}
+                to connect your servers. The Bots page explains how to get one.
+              </p>
+            )}
+            {connected && guildsError && health?.token_set !== false && (
               <div className="flex items-center gap-3 p-4 rounded-2xl border border-red-500/20 bg-red-500/10 text-red-200 mb-4">
                 <AlertCircle className="w-5 h-5 flex-shrink-0" />
                 <p className="text-sm flex-1">
-                  Servers unavailable: {guildsError}.
+                  Servers unavailable: {guildsError.replace(/\.$/, "")}.
                   {health ? " Check the bot token under Settings." : ""}
                 </p>
                 <button
@@ -242,8 +275,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             {connected && children}
           </div>
         </div>
+        <LoggerPanel lines={logs} />
       </main>
-      <LoggerPanel lines={logs} />
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}

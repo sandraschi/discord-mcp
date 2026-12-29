@@ -3,6 +3,16 @@
 export const API_BASE = import.meta.env.DEV ? "" : "http://127.0.0.1:11357";
 export const BACKEND_ORIGIN = API_BASE || "http://localhost:10756";
 
+/** FastAPI wraps its message as {"detail": "..."}; show the message, not the JSON. */
+function errorDetail(text: string): string {
+  try {
+    const detail = JSON.parse(text).detail;
+    return typeof detail === "string" ? detail : text;
+  } catch {
+    return text;
+  }
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const url = path.startsWith("http") ? path : `${API_BASE}${path}`;
   let res: Response;
@@ -18,7 +28,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const contentType = res.headers.get("content-type");
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(text || `HTTP ${res.status}`);
+    throw new Error(errorDetail(text) || `HTTP ${res.status}`);
   }
 
   if (!contentType || !contentType.includes("application/json")) {

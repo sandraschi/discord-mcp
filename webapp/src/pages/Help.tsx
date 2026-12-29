@@ -310,7 +310,7 @@ export default function Help() {
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight">Help</h1>
           <p className="text-slate-400 text-sm">
-            Discord MCP — FastMCP 3.2, 36 operations, RAG, agentic workflows
+            Discord MCP - FastMCP 3.2, 43 operations, RAG, agentic workflows
           </p>
         </div>
       </div>

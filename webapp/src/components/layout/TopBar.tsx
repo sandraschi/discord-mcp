@@ -1,4 +1,4 @@
-import { Activity, Palette, Search, Server } from "lucide-react";
+import { Activity, Cpu, Palette, Search, Server } from "lucide-react";
 import type { Health } from "@/lib/api";
 import { THEMES, type ThemeId } from "@/lib/theme";
 
@@ -59,25 +59,39 @@ export default function TopBar({
           </button>
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium border ${
-              tokenOk
+              health
                 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
                 : "bg-amber-500/10 text-amber-400 border-amber-500/20"
             }`}
           >
-            <Server className="w-3.5 h-3.5" />
-            Bot token {tokenOk ? "set" : "missing"}
-          </span>
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium border ${
-              samplingOk
-                ? "bg-indigo-500/10 text-indigo-300 border-indigo-500/20"
-                : "bg-slate-500/10 text-slate-400 border-white/10"
-            }`}
-            title="Server-side LLM for sampling (Ollama / OpenAI-compatible)"
-          >
             <Activity className="w-3.5 h-3.5" />
-            Sampling {samplingOk ? "ready" : "local LLM off"}
+            {health ? "Backend online" : "Backend offline"}
           </span>
+          {health && (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium border ${
+                tokenOk
+                  ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                  : "bg-amber-500/10 text-amber-400 border-amber-500/20"
+              }`}
+            >
+              <Server className="w-3.5 h-3.5" />
+              Bot token {tokenOk ? "set" : "missing"}
+            </span>
+          )}
+          {health && (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium border ${
+                samplingOk
+                  ? "bg-indigo-500/10 text-indigo-300 border-indigo-500/20"
+                  : "bg-slate-500/10 text-slate-400 border-white/10"
+              }`}
+              title="Server-side LLM for sampling (Ollama / OpenAI-compatible)"
+            >
+              <Cpu className="w-3.5 h-3.5" />
+              LLM {samplingOk ? "configured" : "not configured"}
+            </span>
+          )}
         </div>
       </div>
     </header>

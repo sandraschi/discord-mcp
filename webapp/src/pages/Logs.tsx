@@ -60,7 +60,8 @@ export default function Logs() {
   }, [tail, fetchLogs]);
 
   useEffect(() => {
-    if (tail && !userScrolled && endRef.current) endRef.current.scrollIntoView({ behavior: "smooth" });
+    const box = endRef.current?.parentElement;
+    if (tail && !userScrolled) box?.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
   }, [entries, tail, userScrolled]);
 
   const handleScroll = () => {

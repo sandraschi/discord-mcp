@@ -1,4 +1,4 @@
-import { Activity, ArrowRight, Cpu, Database, Hash, History, Link2, MessageSquare, Network, Server, Shield, Users, Webhook } from "lucide-react";
+import { Activity, ArrowRight, Cpu, Database, Hash, History, Link2, MessageCircle, MessageSquare, Network, Server, Shield, Users, Webhook } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api, BACKEND_ORIGIN, type Health } from "../lib/api";
@@ -133,11 +133,7 @@ export default function Dashboard() {
         <div className="relative">
           <div className="flex items-center gap-3 mb-1">
             <div className="w-10 h-10 rounded-xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center">
-              <img
-                src="https://cdn.prod.website-files.com/6257adef93867e50d84b3fbf/65a4560c37c4b37a2b5e24f5_Discord-Logo-Color.png"
-                alt="Discord"
-                className="w-6 h-6 opacity-80"
-              />
+              <MessageCircle className="w-6 h-6 text-indigo-300" />
             </div>
             <div>
               <h1 className="text-2xl font-bold text-white tracking-tight">
@@ -222,7 +218,7 @@ export default function Dashboard() {
             <h2 className="text-sm font-bold text-slate-200">Sampling</h2>
           </div>
           <p className="text-2xl font-bold text-white">
-            {samp?.server_side_llm_ready ? "Ready" : "Offline"}
+            {samp?.server_side_llm_ready ? "Configured" : "Not configured"}
           </p>
           <p className="text-xs text-slate-500 mt-1">
             {samp?.sampling_model ?? "—"} @ {samp?.sampling_base_url ?? "—"}
