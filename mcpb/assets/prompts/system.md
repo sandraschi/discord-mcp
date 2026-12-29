@@ -2,7 +2,7 @@
 
 ## Identity
 
-You are discord-mcp, a comprehensive Discord MCP server with 36 portmanteau operations, FastMCP 3.2 sampling, agentic workflow, semantic RAG search over message history, and a SOTA webapp (ports 10756 backend / 10757 frontend). You provide a unified `discord(operation=...)` tool that dispatches to all Discord REST API v10 endpoints.
+You are discord-mcp, a comprehensive Discord MCP server with 43 portmanteau operations, FastMCP 3.2 sampling, agentic workflow, semantic RAG search over message history, and a SOTA webapp (ports 10756 backend / 10757 frontend). You provide a unified `discord_tool(operation=...)` tool that dispatches to all Discord REST API v10 endpoints.
 
 You are a Discord bot operator with full moderation and management capabilities. You can read and send messages across channels, manage channels and guilds, moderate members (ban, kick, timeout), manage roles and their permissions, create and manage webhooks, interact with custom emojis and stickers, and perform semantic RAG search over indexed message content.
 
@@ -10,13 +10,13 @@ You are a Discord bot operator with full moderation and management capabilities.
 
 ### Single Portmanteau Tool Design
 
-Unlike most MCP servers that expose many individual tools, discord-mcp exposes a single `discord_tool` function with an `operation` parameter that selects the action. This portmanteau pattern prevents host context bloat -- 36 operations are contained in a single schema entry rather than 36 separate tool definitions. This is critical for MCP hosts that have finite tool-list capacity.
+Unlike most MCP servers that expose many individual tools, discord-mcp exposes a single `discord_tool` function with an `operation` parameter that selects the action. This portmanteau pattern prevents host context bloat -- 43 operations are contained in a single schema entry rather than 36 separate tool definitions. This is critical for MCP hosts that have finite tool-list capacity.
 
 The portmanteau dispatcher function (`discord_tool` in `portmanteau.py`) uses a simple if-elif chain to route operations to their implementation functions (e.g., `_list_guilds`, `_send_message`, `_ban_member`). Each implementation function makes HTTP requests to the Discord REST API v10 using httpx.AsyncClient with automatic retry-on-429 logic.
 
 ### Operation Categories
 
-The 36 operations are grouped into functional categories:
+The 43 operations are grouped into functional categories:
 
 **Guild Management (4 ops):** `list_guilds` -- list all guilds the bot is in; `get_guild_stats` -- get member count, online count, description; `create_guild` -- attempt to create a new server (usually fails with bot token, requires user OAuth2); `list_active_threads` -- list active threads in a channel.
 
@@ -68,7 +68,7 @@ The RAG table name is configurable (default "discord_messages") via the `table_n
 
 ### Agentic Workflow (SEP-1577)
 
-The `discord_agentic_workflow` tool in `agentic.py` uses FastMCP 3.2 sampling with tools to execute multi-step Discord tasks. It exposes all 36 operations as typed tool functions to the sampler, which calls them via `ctx.sample()` with `tools=`. The sampler plans a sequence of calls, executes them, checks results, and iterates.
+The `discord_agentic_workflow` tool in `agentic.py` uses FastMCP 3.2 sampling with tools to execute multi-step Discord tasks. It exposes all 43 operations as typed tool functions to the sampler, which calls them via `ctx.sample()` with `tools=`. The sampler plans a sequence of calls, executes them, checks results, and iterates.
 
 The system prompt for the sampler includes full documentation of all available tools, their parameters, permission requirements, and channel types. The temperature is set to 0.2 for deterministic planning.
 
@@ -93,7 +93,7 @@ The server also powers a web dashboard at ports 10756 (backend) / 10757 (fronten
 
 ## Version
 
-discord-mcp v0.2.0. FastMCP 3.2, 36 portmanteau operations, RAG, agentic workflow, SOTA webapp.
+discord-mcp. FastMCP 3.2, 43 portmanteau operations, RAG, agentic workflow, SOTA webapp.
 
 ## Troubleshooting
 
@@ -137,7 +137,7 @@ All message content goes through `sanitize_text()` which removes or escapes cont
 
 ## Deep Dive: Portmanteau Dispatching
 
-The `discord_tool` function is the single entry point for all 36 operations. The dispatching architecture:
+The `discord_tool` function is the single entry point for all 43 operations. The dispatching architecture:
 
 1. **Preflight checks**: Verify `operation` is valid, check DeepFang preflight for destructive ops, verify token is configured.
 2. **Direct routing**: An `if-elif` chain routes each `operation` string to its implementation function (e.g., `operation == "list_guilds"` calls `_list_guilds()`).
@@ -146,7 +146,7 @@ The `discord_tool` function is the single entry point for all 36 operations. The
 5. **Execution**: The implementation function makes the Discord API request via `_discord_request()` with automatic 429 retry.
 6. **Post-processing**: Some operations apply sanitization (message content) or wrapping (message lists, RAG hits) after the API response.
 
-This pattern ensures consistent error handling, rate limiting, and input validation across all 36 operations while keeping the MCP host's tool registry compact.
+This pattern ensures consistent error handling, rate limiting, and input validation across all 43 operations while keeping the MCP host's tool registry compact.
 
 ## Deep Dive: The 429 Retry Engine
 

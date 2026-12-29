@@ -2,7 +2,7 @@
 
 ## Overview
 
-discord-mcp gives you full Discord bot control through a single unified MCP tool. You can manage guilds, channels, messages, members, roles, webhooks, emojis, and stickers -- plus semantic search over message history -- all through the `discord(operation=...)` portmanteau tool. With 36 operations, this server covers the most common Discord management tasks.
+discord-mcp gives you full Discord bot control through a single unified MCP tool. You can manage guilds, channels, messages, members, roles, webhooks, emojis, and stickers -- plus semantic search over message history -- all through the `discord_tool(operation=...)` portmanteau tool. With 43 operations, this server covers the most common Discord management tasks.
 
 ## Getting Started
 
@@ -17,16 +17,16 @@ discord-mcp gives you full Discord bot control through a single unified MCP tool
 
 ```
 # List your guilds (servers)
-discord(operation="list_guilds")
+discord_tool(operation="list_guilds")
 
 # List channels in a guild
-discord(operation="list_channels", guild_id="123456789012345678")
+discord_tool(operation="list_channels", guild_id="123456789012345678")
 
 # Send a message
-discord(operation="send_message", channel_id="234567890123456789", content="Hello from Discord MCP!")
+discord_tool(operation="send_message", channel_id="234567890123456789", content="Hello from Discord MCP!")
 
 # Read recent messages
-discord(operation="get_messages", channel_id="234567890123456789", limit=10)
+discord_tool(operation="get_messages", channel_id="234567890123456789", limit=10)
 ```
 
 ### Finding Discord IDs
@@ -146,12 +146,12 @@ The RAG system indexes Discord messages using LanceDB with sentence-transformers
 
 ### Indexing Messages
 ```
-discord(operation="rag_ingest", channel_id="...", limit=100, guild_name="My Server", channel_name="general")
+discord_tool(operation="rag_ingest", channel_id="...", limit=100, guild_name="My Server", channel_name="general")
 ```
 
 ### Searching Messages
 ```
-discord(operation="rag_query", query_text="discussion about deployment", top_k=10)
+discord_tool(operation="rag_query", query_text="discussion about deployment", top_k=10)
 ```
 
 The RAG system enables natural language discovery of past conversations. Index messages after important discussions to build a searchable knowledge base.
@@ -169,37 +169,37 @@ Use natural language goals for: checking guilds, moderate members, managing chan
 ## Example Workflows
 
 ### Workflow: Server Audit
-1. `discord(operation="list_guilds")` -- identify all servers the bot has access to
-2. For each guild: `discord(operation="get_guild_stats", guild_id="...")` -- get member counts and activity
-3. `discord(operation="get_audit_log", guild_id="...", limit=50)` -- review recent moderation actions
-4. `discord(operation="list_bans", guild_id="...")` -- check all banned users
+1. `discord_tool(operation="list_guilds")` -- identify all servers the bot has access to
+2. For each guild: `discord_tool(operation="get_guild_stats", guild_id="...")` -- get member counts and activity
+3. `discord_tool(operation="get_audit_log", guild_id="...", limit=50)` -- review recent moderation actions
+4. `discord_tool(operation="list_bans", guild_id="...")` -- check all banned users
 5. Compile a summary of server health and moderation activity
 
 ### Workflow: New Member Onboarding
-1. `discord(operation="list_channels", guild_id="...")` -- find the welcome channel
-2. `discord(operation="send_message", channel_id="welcome_channel_id", content="Welcome @newuser to the server! Please read the rules in <#rules_channel_id>.")`
-3. `discord(operation="assign_role", guild_id="...", user_id="...", role_id="member_role_id")` -- assign the member role
-4. `discord(operation="create_invite", channel_id="...", max_age=86400, max_uses=10)` -- create a fresh invite for the user to share
+1. `discord_tool(operation="list_channels", guild_id="...")` -- find the welcome channel
+2. `discord_tool(operation="send_message", channel_id="welcome_channel_id", content="Welcome @newuser to the server! Please read the rules in <#rules_channel_id>.")`
+3. `discord_tool(operation="assign_role", guild_id="...", user_id="...", role_id="member_role_id")` -- assign the member role
+4. `discord_tool(operation="create_invite", channel_id="...", max_age=86400, max_uses=10)` -- create a fresh invite for the user to share
 
 ### Workflow: Channel Cleanup
-1. `discord(operation="get_messages", channel_id="...", limit=100)` -- get recent messages
+1. `discord_tool(operation="get_messages", channel_id="...", limit=100)` -- get recent messages
 2. Identify messages that violate rules (advertising, spam, NSFW)
-3. `discord(operation="delete_message", channel_id="...", message_id="...", reason="Rule violation")` -- delete each offending message
-4. `discord(operation="timeout_member", guild_id="...", user_id="...", communication_disabled_until="...", reason="Spamming")` -- timeout the offender
-5. `discord(operation="send_message", channel_id="...", content="@user has been timed out for rule violations.")` -- announce the action
+3. `discord_tool(operation="delete_message", channel_id="...", message_id="...", reason="Rule violation")` -- delete each offending message
+4. `discord_tool(operation="timeout_member", guild_id="...", user_id="...", communication_disabled_until="...", reason="Spamming")` -- timeout the offender
+5. `discord_tool(operation="send_message", channel_id="...", content="@user has been timed out for rule violations.")` -- announce the action
 
 ### Workflow: RAG Knowledge Base
-1. `discord(operation="rag_ingest", channel_id="technical-discussions", limit=100, guild_name="Dev Team", channel_name="tech-discussions")`
-2. `discord(operation="rag_ingest", channel_id="meeting-notes", limit=100, guild_name="Dev Team", channel_name="meeting-notes")`
-3. Later: `discord(operation="rag_query", query_text="deployment process for staging", top_k=5)` -- find relevant past discussions
-4. `discord(operation="rag_query", query_text="decision about database migration", top_k=3)` -- find past decisions
+1. `discord_tool(operation="rag_ingest", channel_id="technical-discussions", limit=100, guild_name="Dev Team", channel_name="tech-discussions")`
+2. `discord_tool(operation="rag_ingest", channel_id="meeting-notes", limit=100, guild_name="Dev Team", channel_name="meeting-notes")`
+3. Later: `discord_tool(operation="rag_query", query_text="deployment process for staging", top_k=5)` -- find relevant past discussions
+4. `discord_tool(operation="rag_query", query_text="decision about database migration", top_k=3)` -- find past decisions
 
 ### Workflow: Event Channel Setup
-1. `discord(operation="create_channel", guild_id="...", name="event-announcements", channel_type=0)` -- text channel for announcements
-2. `discord(operation="create_channel", guild_id="...", name="Event Voice", channel_type=2, parent_id="category_id")` -- voice channel under a category
-3. `discord(operation="create_role", guild_id="...", name="Event Attendee", color=16776960)` -- yellow role for event participants
-4. `discord(operation="create_webhook", channel_id="...", webhook_name="Event Bot")` -- webhook for automated event messages
-5. `discord(operation="send_message", channel_id="...", content="@everyone Event starting soon!")` -- announcement
+1. `discord_tool(operation="create_channel", guild_id="...", name="event-announcements", channel_type=0)` -- text channel for announcements
+2. `discord_tool(operation="create_channel", guild_id="...", name="Event Voice", channel_type=2, parent_id="category_id")` -- voice channel under a category
+3. `discord_tool(operation="create_role", guild_id="...", name="Event Attendee", color=16776960)` -- yellow role for event participants
+4. `discord_tool(operation="create_webhook", channel_id="...", webhook_name="Event Bot")` -- webhook for automated event messages
+5. `discord_tool(operation="send_message", channel_id="...", content="@everyone Event starting soon!")` -- announcement
 
 ## Common Pitfalls
 
@@ -305,16 +305,16 @@ Webhooks enable external systems to post to Discord without a bot:
 
 **CI/CD pipeline integration:**
 ```
-discord(operation="create_webhook", channel_id="...", webhook_name="CI Bot")
+discord_tool(operation="create_webhook", channel_id="...", webhook_name="CI Bot")
 # Save returned webhook_id and webhook_token
 # In CI pipeline:
-discord(operation="send_webhook", webhook_id="...", webhook_token="...",
+discord_tool(operation="send_webhook", webhook_id="...", webhook_token="...",
         content="Build #42 deployed to production successfully")
 ```
 
 **Monitoring alerts:**
 ```
-discord(operation="send_webhook", webhook_id="...", webhook_token="...",
+discord_tool(operation="send_webhook", webhook_id="...", webhook_token="...",
         content="🚨 CPU usage above 90% on production server")
 ```
 
