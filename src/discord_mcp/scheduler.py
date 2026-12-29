@@ -7,15 +7,15 @@ import sqlite3
 import threading
 import time
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from .paths import data_dir
 from .rate_limit import check_message_length
 
 logger = logging.getLogger("discord-mcp.scheduler")
 
-_DB_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "scheduler.sqlite3"
+_DB_PATH = data_dir() / "scheduler.sqlite3"
 _worker_thread: threading.Thread | None = None
 _stop_event = threading.Event()
 

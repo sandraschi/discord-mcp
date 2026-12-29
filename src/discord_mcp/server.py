@@ -42,6 +42,8 @@ logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     stream=sys.stderr,
 )
+# httpx logs full request addresses, and a webhook address is a secret.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger("discord-mcp")
 
 
@@ -52,27 +54,9 @@ def _load_dotenv_file() -> None:
     except ImportError:
         return
 
-    candidates = []
+    from .paths import dotenv_candidates
 
-    # 1. Next to the executable (good for frozen executables/installations)
-    if getattr(sys, "frozen", False) and hasattr(sys, "executable"):
-        candidates.append(Path(sys.executable).parent / ".env")
-
-    # 2. Current working directory
-    cwd = Path.cwd()
-    candidates.append(cwd / ".env")
-
-    # 3. Parents of current working directory (e.g. repo root when run from subdirectory)
-    for parent in cwd.parents:
-        candidates.append(parent / ".env")
-
-    # 4. Source tree relative to this file
-    try:
-        candidates.append(Path(__file__).resolve().parent.parent.parent / ".env")
-    except Exception as exc:
-        logger.debug("Failed to resolve __file__ parent candidate: %s", exc)
-
-    for env_path in candidates:
+    for env_path in dotenv_candidates():
         if env_path.is_file():
             load_dotenv(env_path, override=False)
             logger.info("Loaded environment from %s", env_path)
@@ -519,26 +503,10 @@ class SaveSettingsBody(BaseModel):
     settings: dict[str, str]
 
 
-def _get_dotenv_path() -> Path:
-    candidates = []
-    if getattr(sys, "frozen", False) and hasattr(sys, "executable"):
-        candidates.append(Path(sys.executable).parent / ".env")
-    cwd = Path.cwd()
-    candidates.append(cwd / ".env")
-    for parent in cwd.parents:
-        candidates.append(parent / ".env")
-    try:
-        candidates.append(Path(__file__).resolve().parent.parent.parent / ".env")
-    except Exception as exc:
-        logger.debug("Failed to resolve __file__ parent candidate: %s", exc)
-    for path in candidates:
-        if path.is_file():
-            return path
-    return Path.cwd() / ".env"
-
-
 def _update_dotenv(settings: dict[str, str]) -> bool:
-    path = _get_dotenv_path()
+    from .paths import dotenv_write_path
+
+    path = dotenv_write_path()
     lines = []
     if path.is_file():
         try:
@@ -730,7 +698,7 @@ async def root_health():
         "uptime_seconds": uptime,
         "shutting_down": _SHUTTING_DOWN,
         "transport": "streamable-http",
-        "port": 10756,
+        "port": _HTTP_PORT,
     }
 
 
@@ -748,7 +716,7 @@ async def health():
         "uptime_seconds": uptime,
         "shutting_down": _SHUTTING_DOWN,
         "transport": "streamable-http",
-        "port": 10756,
+        "port": _HTTP_PORT,
         "service": "discord-mcp",
         "token_set": bool(_resolve_discord_token()),
         "rate_limit": get_rate_limit_config(),
@@ -1937,9 +1905,36 @@ async def api_cancel_scheduled(msg_id: int):
     return out
 
 
+@app.get("/api/v1/local-llms")
+async def api_local_llms():
+    """Local model servers and their models. Asked from here because Ollama refuses the desktop app's web origin."""
+    import httpx
+
+    async def ask(name: str, url: str, list_key: str, name_key: str) -> dict[str, Any]:
+        try:
+            async with httpx.AsyncClient(timeout=3.0) as client:
+                r = await client.get(url)
+                r.raise_for_status()
+                models = [m[name_key] for m in r.json().get(list_key) or []]
+            return {"name": name, "available": True, "models": models}
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            logger.debug("%s not available: %s", name, exc)
+            return {"name": name, "available": False, "models": []}
+
+    engines = await asyncio.gather(
+        ask("Ollama", "http://127.0.0.1:11434/api/tags", "models", "name"),
+        ask("LM Studio", "http://127.0.0.1:1234/v1/models", "data", "id"),
+        ask("vLLM", "http://127.0.0.1:8000/v1/models", "data", "id"),
+    )
+    return {"engines": engines}
+
+
 def default_port(environ) -> int:
     """HTTP port when --port is not given: fleet-wide MCP_PORT, else 10756."""
     return int(environ.get("MCP_PORT") or "10756")
+
+
+_HTTP_PORT = default_port(os.environ)
 
 
 def main() -> None:
@@ -1949,6 +1944,8 @@ def main() -> None:
     p.add_argument("--mode", default="dual", choices=("stdio", "http", "dual"))
     p.add_argument("--port", type=int, default=default_port(os.environ))
     args = p.parse_args()
+    global _HTTP_PORT
+    _HTTP_PORT = args.port
     if args.mode == "stdio":
         asyncio.run(mcp.run_stdio_async())
         return

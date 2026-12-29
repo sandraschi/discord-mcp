@@ -129,9 +129,9 @@ async def _fire_webhook(webhook_url: str, message: dict[str, Any]) -> None:
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.post(webhook_url, json=payload)
             if resp.status_code >= 400:
-                logger.warning("Webhook POST %s returned %s", webhook_url, resp.status_code)
+                logger.warning("Webhook POST to %s returned %s", httpx.URL(webhook_url).host, resp.status_code)
     except Exception as exc:
-        logger.warning("Webhook POST failed to %s: %s", webhook_url, exc)
+        logger.warning("Webhook POST failed: %s", type(exc).__name__)
 
 
 async def _maybe_auto_reply(config: dict[str, Any], message: dict[str, Any]) -> None:

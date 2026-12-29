@@ -12,6 +12,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from .paths import data_dir
+
 logger = logging.getLogger("discord-mcp.storage")
 
 _SCHEMA = """
@@ -74,7 +76,7 @@ def _default_db_path() -> Path:
     env_path = os.getenv("DISCORD_MCP_DB", "").strip()
     if env_path:
         return Path(env_path)
-    return Path(__file__).resolve().parents[2] / "data" / "discord_mcp.db"
+    return data_dir() / "discord_mcp.db"
 
 
 class DiscordStore:
