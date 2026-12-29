@@ -9,6 +9,6 @@
   "feature_smoke_path": "/api/v1/health",
   "window_title_re": "Discord MCP",
   "nsis_glob": "native/target/release/bundle/nsis/Discord MCP_*_x64-setup.exe",
-  "bridge_ok_text": "Online",
+  "bridge_ok_text": "Backend online",
   "uninstall_registry_filter": "*Discord MCP*"
 }

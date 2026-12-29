@@ -13,6 +13,9 @@
 - Pages wait for the backend to start, instead of showing errors that stayed. Rules and Slack links that could not be
   loaded can no longer be overwritten. If the backend does not start, the app says so and names the log file.
 - Starting the app twice shows the open window instead of breaking it.
+- First start: a plain hint to enter the bot token instead of a red error, the backend state on every page, a local logo,
+  the activity log no longer hidden behind the sidebar, and pages open at the top. The LLM label says "configured"
+  unless a model server really answered.
 - Webhook addresses are no longer written to logs.
 - The app starts on a clean Windows without the Visual C++ runtime. Updating stops the running app first.
 - The `.mcpb` bundle installs its dependencies (0.3.0 did not start), asks for the bot token, and lists the real tools.
