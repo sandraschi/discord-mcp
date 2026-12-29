@@ -155,3 +155,53 @@ def test_request_log_counts_page_requests():
     after = client.get("/api/v1/request-log").json()
     assert after["count"] == before + 1
     assert after["requests"][-1]["path"] == "/api/v1/health"
+
+
+def test_webhook_token_is_hidden_in_our_own_logs(caplog):
+    import logging
+
+    import uvicorn
+
+    uvicorn.Config(server.app)  # sets up uvicorn's logging as at a real start
+    access = logging.getLogger("uvicorn.access")
+    path = "/api/v1/webhooks/123/SECRET-token_1?wait=1"
+    record = access.makeRecord(access.name, 20, "", 0, '%s - "%s %s HTTP/%s" %d', ("c", "POST", path, "1.1", 200), None)
+    assert access.filter(record)
+    assert "SECRET" not in record.getMessage()
+    assert "/webhooks/123/***?wait=1" in record.getMessage()
+
+    client = TestClient(server.app)
+    client.post("/api/v1/webhooks/123/SECRET-token_1", json={})
+    log = client.get("/api/v1/request-log").text
+    assert "/webhooks/123/***" in log
+    assert "SECRET" not in log
+
+
+@pytest.mark.parametrize(
+    ("module", "constant", "url"),
+    [("rules", "RULES_FILE", "/api/v1/rules"), ("slack_bridge", "BRIDGE_FILE", "/api/v1/slack-bridge")],
+)
+def test_a_damaged_list_is_an_error_not_an_empty_list(monkeypatch, tmp_path, module, constant, url):
+    import importlib
+
+    file = tmp_path / "list.json"
+    monkeypatch.setattr(importlib.import_module(f"discord_mcp.{module}"), constant, file)
+    client = TestClient(server.app)
+    assert client.get(url).json() == []
+    file.write_bytes(b"\xef\xbb\xbf[]")
+    assert client.get(url).json() == []
+    file.write_text('[{"id": ', encoding="utf-8")
+    assert client.get(url).status_code == 500
+
+
+def test_an_interrupted_first_copy_starts_over(frozen, monkeypatch, tmp_path):
+    install = tmp_path / "install"
+    (install / "data").mkdir(parents=True)
+    (install / "data" / "a.db").write_text("full", encoding="utf-8")
+    monkeypatch.setattr(sys, "executable", str(install / "discord-mcp-backend.exe"))
+    left = Path(paths.os.environ["LOCALAPPDATA"]) / "ai.fleet.discord-mcp" / "data.part"
+    left.mkdir(parents=True)
+    (left / "a.db").write_text("ha", encoding="utf-8")
+    folder = paths.enter_app_folder()
+    assert (folder / "data" / "a.db").read_text(encoding="utf-8") == "full"
+    assert not left.exists()

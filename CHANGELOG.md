@@ -5,7 +5,7 @@
 ### Fixed (2026-12-29, installed app and Claude Desktop bundle)
 - **Data loss in the installed app:** scheduled messages, notification routes, approvals and statistics were stored in a
   temporary folder that Windows threw away when the app closed. They now live in `%LOCALAPPDATA%\ai.fleet.discord-mcp`,
-  with the settings. Settings, automation rules, Slack links and the search index of 0.3.0 are taken along.
+  with the settings. Settings, automation rules, Slack links and the search index of older builds are taken along.
 - **Own port 11357:** the installed app used port 10756, the same as a copy running from source, and stopped whatever
   program held that port. It now has its own port and only ever stops its own leftover backend.
 - Closing the app stops the whole backend; before, the server kept running in the background.
@@ -16,7 +16,8 @@
 - First start: a plain hint to enter the bot token instead of a red error, the backend state on every page, a local logo,
   the activity log no longer hidden behind the sidebar, and pages open at the top. The LLM label says "configured"
   unless a model server really answered.
-- Webhook addresses are no longer written to logs.
+- Webhook addresses and tokens are no longer written to logs, and a rules or Slack file that is damaged is reported as
+  an error instead of an empty list.
 - The app starts on a clean Windows without the Visual C++ runtime. Updating stops the running app first.
 - The `.mcpb` bundle installs its dependencies (0.3.0 did not start), asks for the bot token, and lists the real tools.
 ### Fixed (2026-12-21 and 2026-12-22)
