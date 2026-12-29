@@ -115,3 +115,6 @@ native/gen/
 # editor and agent backup files
 *.bak-*
 *.bak_*
+
+# Installer test output
+cua-reports/
